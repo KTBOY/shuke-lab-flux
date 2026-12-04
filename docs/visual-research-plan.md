@@ -167,6 +167,8 @@
 
 若放行：暗色已存在，无需再做；3D 与 GSAP 各自单开计划、单独锁版、单独验收。
 
+结论（2026-12-05）：按 D5–D7 默认值执行——不引入 Three.js / TresJS / GSAP，动效上限按 P5 登记；本阶段零代码改动。要放行得另开计划、单独锁版、单独验收。
+
 ### P7：验证能力
 
 目标：让「改完能证明没坏」成立。
@@ -174,6 +176,16 @@
 内容：把无头 Edge 截图固化成基线脚本（已验证本机可用）；补一条包体预算断言，防止 3D / 玻璃拟态类改动悄悄抬包体。
 
 验收：基线截图可复现；包体预算断言进单测或构建脚本。
+
+交付（2026-12-05）：
+
+- `scripts/baseline.mjs`：无头 Edge + CDP（Node 内置 `fetch` / `WebSocket`，零依赖）跑 8 个镜头，PNG 与 `manifest.json`（含 sha256）写到 `.qoder/tmp/baseline/`，该目录已 gitignore。可复现口径：模拟 `prefers-reduced-motion`，让入场动画与数字滚动直接落终态、FLUX 胶囊走 `renderStill()` 静态帧；用 `Page.addScriptToEvaluateOnNewDocument` 逐镜头播种或清掉 `crestio-auth-user` / `crestio-color-mode` / `crestio-theme`；等网络静默 300ms 且 `document.fonts` 就绪后再整页截图。
+- `scripts/check-bundle-budget.mjs`：量 `dist` 下 JS / CSS 的 gzip（level 9），三项预算为 JS 总计 120 KiB、最大单 chunk 85 KiB、CSS 总计 22 KiB（2026-12-05 实测值上浮约 20%）。已接在 `npm run build` 末尾，超预算即构建失败；另有 `npm run budget:check` 可单独跑。
+
+证据：
+
+- 复现性：连续两次 `npm run baseline`（第二次 `OUT_DIR=.qoder/tmp/baseline-2`），8 个镜头 sha256 逐项一致，`webgl=true`、页面异常 0。
+- 预算：实测 JS 99.5 / 120 KiB、最大 chunk 69.9 / 85 KiB、CSS 18.2 / 22 KiB；往 `dist/assets` 塞一个 200 KiB 探针文件后脚本报「超出包体预算」并以 1 退出，删掉后恢复 0。
 
 ---
 
@@ -221,8 +233,8 @@
 | P3 数字可溯源（首切片）      | 已通过（带证据） | 单测 11 例（数据 5 + 组件 6）+ 无头 Edge 实测浅/深/窄三档                                               |
 | P4 溯源覆盖其余数字          | 已通过（带证据） | 单测 23 例（origin 8 + 组件 9 + 接线 6）+ 三档浏览器实测：16 个触发器、零几何变化                       |
 | P5 动效预算与登记            | 已通过（带证据） | 清单 5 页逐页核对（`/dashboard` 表演级 2 项正好卡上限）；零组件改动，未新建文件，未碰另一会话的动效计划 |
-| P6 暗色 / 3D / GSAP          | 待开始           | 默认不做                                                                                                |
-| P7 验证能力                  | 待开始           |                                                                                                         |
+| P6 暗色 / 3D / GSAP          | 已交付（本地）   | 按 D5–D7 默认不引入，零代码改动；放行需另开计划                                                         |
+| P7 验证能力                  | 已通过（带证据） | 基线 8 镜头两次跑 sha256 逐项一致；包体预算断言已接进 `npm run build`，越线探针实测以 1 退出            |
 | Dribbble 人工采集            | 阻塞             | 单图页与标签页被 WAF 拦截，需人工浏览                                                                   |
 
 ## 偏差与取证口径
@@ -249,6 +261,10 @@
 - P4b 在 900px 下实测出洞察卡横向溢出 19px（三个触发器被卡片的 `overflow: hidden` 裁掉，隐藏触发器后归零）。改为触发器固定排在标签下方一行（`.fact__label` 改 flex column）：1440 下三个大数字仍在同一基线、卡片高 164.0 不变，900 下 165.9 不变、三档 `ovX=0`。改「放不下才换行」会只让第三格换行、把 `54%` 顶高一截，已实测否决。
 - 装饰性数值（KPI 三读数、顶部四条进度条、档案里没有明细可核对的行）按验收只在数据层标注 `decorative` + 理由，屏上不渲染触发器——屏上挂一个点开只有「这是演示数值」的面板反而更像口径。
 - 工作进度卡的柱顶标签本身就是口径面板的输入项，不再另挂触发器；`dupPanelIds=0` 实测确认没有两个触发器指向同一面板。
+- P7 的基线脚本没有沿用 `scripts/screenshot.sh` 的 `--screenshot` 命令行方式：msedge 写不了被重定向的 stdout，且命令行截图既不能播种 localStorage（管理区三页会被守卫弹回登录页），也不能模拟 reduced-motion（截到的是入场动画中间态）；改用 CDP 直连后三件事都能做，仍然零依赖。
+- 旧版单文件页 `public/flux/index.html` 不进基线：它无条件跑 `requestAnimationFrame` 且 `flowTime = Math.random() * 100`，每次相位都不同；文件冻结不能改，只能排除，Vue 版首页照常入基线。
+- 整页截图用 `Page.getLayoutMetrics` 的 `cssContentSize` 加 `captureBeyondViewport`；`useFluidField` 没有 resize 监听，只在 `frame()` / `renderStill()` 里 `syncSize()`，尺寸不变就不会重设 drawingBuffer，所以整页截图不会把六张胶囊清空（实测首页六张都在）。
+- 包体预算上浮约 20% 是判断值不是测量结论：能挡住整库级引入（JS 余量约 20 KiB，一次加几十 KiB 就撞线），挡不住每次几百字节的缓慢上涨。
 
 ## 复现命令
 
@@ -262,9 +278,10 @@ git grep -n -i "provenance\|溯源\|数据来源" origin/main -- src
 curl -s -o /dev/null -w "%{http_code} %{size_download}\n" --noproxy '*' https://dribbble.com/tags/dashboard
 curl -s -o /dev/null -w "%{http_code}\n" --noproxy '*' "https://dribbble.com/shots?tags=dashboard"
 
-# 无头截图基线（注意：文件异步写出，命令返回后需等待；仪表盘卡片入场靠 IO/rAF，
-# 不加 --force-prefers-reduced-motion 只会截到导航与页头）
-msedge --headless=new --disable-gpu --hide-scrollbars --window-size=1440,900 \
-  --force-prefers-reduced-motion --virtual-time-budget=6000 --user-data-dir=<临时目录> \
-  --screenshot=<输出.png> "https://ktboy.github.io/shuke-lab-flux/#/dashboard"
+# 基线截图（P7 起固化：自起 vite preview + 无头 Edge + CDP；同一构建重复跑，manifest 里的 sha256 应逐项一致）
+npm run baseline
+OUT_DIR=.qoder/tmp/baseline-2 npm run baseline
+
+# 包体预算（npm run build 末尾已自动跑，这里是单独复跑）
+npm run budget:check
 ```

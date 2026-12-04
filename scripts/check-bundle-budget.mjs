@@ -1,0 +1,85 @@
+#!/usr/bin/env node
+/**
+ * 包体预算断言：构建产物超预算就以非零码退出，接在 npm run build 末尾当门禁。
+ * 口径只量 JS 与 CSS（gzip level 9），字体与图片不计入——它们换不动 3D / 玻璃拟态这类改动。
+ * 预算 = 2026-12-05 实测值上浮约 20%：正常迭代有余量，引入 three.js 这类整库会直接撞线。
+ * 用法：npm run budget:check   （需先 npm run build）
+ */
+import { readdir, readFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
+import { join, relative, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { gzipSync } from 'node:zlib'
+
+const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)))
+const DIST = resolve(ROOT, 'dist')
+
+const KIB = 1024
+const BUDGET = {
+  jsTotalGzip: 120 * KIB,
+  jsChunkGzip: 85 * KIB,
+  cssTotalGzip: 22 * KIB,
+}
+
+async function collect(dir) {
+  const files = []
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name)
+    if (entry.isDirectory()) files.push(...(await collect(full)))
+    else if (/\.(js|css)$/.test(entry.name)) files.push(full)
+  }
+  return files
+}
+
+async function main() {
+  if (!existsSync(DIST)) {
+    console.error('没有 dist/，先跑 npm run build')
+    process.exit(1)
+  }
+
+  const files = await collect(DIST)
+  const entries = []
+  for (const file of files) {
+    const raw = await readFile(file)
+    entries.push({
+      name: relative(DIST, file).replace(/\\/g, '/'),
+      ext: file.endsWith('.css') ? 'css' : 'js',
+      raw: raw.length,
+      gzip: gzipSync(raw, { level: 9 }).length,
+    })
+  }
+
+  const sum = (ext) => entries.filter((e) => e.ext === ext).reduce((total, e) => total + e.gzip, 0)
+  const jsTotal = sum('js')
+  const cssTotal = sum('css')
+  const largestJs = entries.filter((e) => e.ext === 'js').sort((a, b) => b.gzip - a.gzip)[0]
+
+  const checks = [
+    { label: 'JS 总计 gzip', value: jsTotal, budget: BUDGET.jsTotalGzip },
+    {
+      label: `最大 JS chunk gzip（${largestJs?.name ?? '无'}）`,
+      value: largestJs?.gzip ?? 0,
+      budget: BUDGET.jsChunkGzip,
+    },
+    { label: 'CSS 总计 gzip', value: cssTotal, budget: BUDGET.cssTotalGzip },
+  ]
+
+  for (const check of checks) {
+    const ratio = ((check.value / check.budget) * 100).toFixed(1)
+    console.log(
+      `${check.label.padEnd(46)} ${(check.value / KIB).toFixed(1).padStart(7)} / ${(check.budget / KIB).toFixed(0).padStart(4)} KiB  ${ratio.padStart(5)}%`,
+    )
+  }
+
+  const over = checks.filter((check) => check.value > check.budget)
+  if (over.length > 0) {
+    console.error(`\n超出包体预算：${over.map((check) => check.label).join('、')}`)
+    process.exit(1)
+  }
+  console.log('\n包体预算通过')
+}
+
+main().catch((error) => {
+  console.error(error.message)
+  process.exit(1)
+})

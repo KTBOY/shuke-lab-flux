@@ -55,6 +55,8 @@ npm run build          # 构建(含类型检查)
 cmp public/flux/index.html dist/flux/index.html   # 冻结文件未被改动
 ```
 
+`npm run build` 末尾已接包体预算断言(`scripts/check-bundle-budget.mjs`),超预算即构建失败;预算口径与实测值见脚本头部注释。改动视觉时另跑 `npm run baseline`(无头 Edge + CDP,零依赖,产物在 `.qoder/tmp/baseline/`,不入库):同一构建重复跑,`manifest.json` 里的 sha256 应逐项一致。
+
 ## 不要做
 
 - 不要 `prettier --write .` 或 `eslint . --fix` 全仓库跑——`.prettierignore` 已挡掉冻结文件,但存量代码里存在与当前规则不一致的写法,全量修复会产出几百行无关 diff。只格式化你改动的文件。
