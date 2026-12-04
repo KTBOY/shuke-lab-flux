@@ -541,6 +541,8 @@ export const ONBOARDING_TASKS = {
   restChip: '还剩 {rest} 项',
   /** 卡头待完成数的口径：与清单同源 */
   restChipOrigin: { kind: 'sourced', group: 'onboarding', item: 'rest' } satisfies MetricOrigin,
+  /** 卡头「已完成/总数」的口径：同样读清单，不另存常数 */
+  countOrigin: { kind: 'sourced', group: 'onboarding', item: 'count' } satisfies MetricOrigin,
   /** 全部完成时的空状态文案：清单还在（可点回），但「待办」一栏已经空了 */
   allDoneLabel: '全部完成',
   /** 清单一条都没有时的空状态文案 */
@@ -887,6 +889,12 @@ export const PROGRESS_PROVENANCE = {
   },
 } satisfies ProvenanceGroup
 
+/** 任务清单输入项里 {state} 的取值：入职卡、任务卡与洞察卡共用同一份，不各写一套 */
+export const TASK_STATE_LABELS = { done: '已完成', todo: '未完成' } as const
+
+/** 计时器输入项里 {state} 的取值 */
+export const TIMER_STATE_LABELS = { running: '计时中', paused: '已暂停' } as const
+
 /** 任务清单的输入项：标题在数据里，完成状态由组件按当前勾选填充 */
 const TASK_INPUTS: ProvenanceInput[] = ONBOARDING_TASK_ITEMS.map((task) => ({
   label: task.title,
@@ -914,13 +922,20 @@ export const ONBOARDING_PROVENANCE = {
       formula: '{total} − {done} = {rest}',
       inputs: TASK_INPUTS,
     },
+    count: {
+      ariaLabel: '查看已完成与任务总数的口径',
+      title: '已完成 / 任务总数',
+      value: '{done}/{total}',
+      unit: '',
+      note: '两个数都读任务清单：已勾选的行数与清单总行数；清单有几行就是几项，不留幻影项。',
+      formula: '清单共 {total} 项，其中 {done} 项已勾选',
+      inputs: TASK_INPUTS,
+    },
   },
-  /** 输入项里的 {state} 由组件按当前勾选状态填充 */
-  stateDone: '已完成',
-  stateTodo: '未完成',
-} satisfies ProvenanceGroup & { stateDone: string; stateTodo: string }
+} satisfies ProvenanceGroup
 
-function hhmm(totalSeconds: number): string {
+/** 秒数转 HH:MM：计时器读数与溯源面板共用同一个格式，避免同屏两种写法 */
+export function formatClock(totalSeconds: number): string {
   const hours = Math.floor(totalSeconds / 3600)
   const minutes = Math.floor((totalSeconds % 3600) / 60)
   return [hours, minutes].map((value) => String(value).padStart(2, '0')).join(':')
@@ -934,10 +949,10 @@ export const TIMER_PROVENANCE = {
       title: '已计时长',
       value: '{elapsed}',
       unit: '',
-      note: `已计时长从初始 ${hhmm(TIMER_INITIAL_SECONDS)} 起按秒累加，暂停时不走；没有后端校准，刷新页面会回到初始值。`,
-      formula: `初始 ${hhmm(TIMER_INITIAL_SECONDS)} + 打开后经过的时长 = {elapsed}`,
+      note: `已计时长从初始 ${formatClock(TIMER_INITIAL_SECONDS)} 起按秒累加，暂停时不走；没有后端校准，刷新页面会回到初始值。`,
+      formula: `初始 ${formatClock(TIMER_INITIAL_SECONDS)} + 打开后经过的时长 = {elapsed}`,
       inputs: [
-        { label: '初始时长', value: hhmm(TIMER_INITIAL_SECONDS) },
+        { label: '初始时长', value: formatClock(TIMER_INITIAL_SECONDS) },
         { label: '计时状态', value: '{state}' },
       ],
     },
@@ -954,10 +969,7 @@ export const TIMER_PROVENANCE = {
       ],
     },
   },
-  /** 输入项里的 {state} 由组件按计时器当前状态填充 */
-  stateRunning: '计时中',
-  statePaused: '已暂停',
-} satisfies ProvenanceGroup & { stateRunning: string; statePaused: string }
+} satisfies ProvenanceGroup
 
 const compositionSum = PROGRESS_INSIGHT.composition.reduce((sum, row) => sum + row.value, 0)
 
@@ -1068,3 +1080,14 @@ export type MetricOrigin =
       }
     }[ProvenanceGroupId]
   | { kind: 'decorative'; reason: string }
+
+/** 把 origin 解析成触发器要的那一项；装饰性数值没有口径，返回 null（渲染时不挂触发器） */
+export function resolveProvenance(
+  origin: MetricOrigin,
+): { item: ProvenanceItem; shared: ProvenanceShared } | null {
+  if (origin.kind !== 'sourced') return null
+  const group: { shared: ProvenanceShared; items: Record<string, ProvenanceItem> } =
+    PROVENANCE_GROUPS[origin.group]
+  const item = group.items[origin.item]
+  return item ? { item, shared: group.shared } : null
+}

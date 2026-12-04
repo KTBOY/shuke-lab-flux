@@ -6,7 +6,15 @@
   <section class="panel onboard">
     <header class="onboard__head">
       <h2 class="panel__title">{{ ONBOARDING_CARD.title }}</h2>
-      <strong class="onboard__rate tnum">{{ completionRate }}%</strong>
+      <span class="onboard__rate-wrap">
+        <strong class="onboard__rate tnum">{{ completionRate }}%</strong>
+        <MetricProvenance
+          :item="ONBOARDING_PROVENANCE.items.rate"
+          :shared="ONBOARDING_PROVENANCE.shared"
+          :vars="taskVars"
+          :input-vars="stateVars"
+        />
+      </span>
     </header>
 
     <ul class="onboard__bars">
@@ -27,18 +35,30 @@
       </li>
     </ul>
 
-    <p class="onboard__foot">{{ footerText }}</p>
+    <p class="onboard__foot">
+      {{ footerText }}
+      <span class="onboard__prov">
+        <MetricProvenance
+          :item="ONBOARDING_PROVENANCE.items.rest"
+          :shared="ONBOARDING_PROVENANCE.shared"
+          :vars="taskVars"
+          :input-vars="stateVars"
+        />
+      </span>
+    </p>
   </section>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import MetricProvenance from '@/components/dashboard/MetricProvenance.vue'
 import { useOnboardingTasks } from '@/composables/useOnboardingTasks'
-import { ONBOARDING_CARD } from '@/data/dashboard'
+import { ONBOARDING_CARD, ONBOARDING_PROVENANCE, TASK_STATE_LABELS } from '@/data/dashboard'
+import type { ProvenanceInput } from '@/data/dashboard'
 
 defineOptions({ name: 'Dashboard-OnboardingCard' })
 
-const { restCount, completionRate } = useOnboardingTasks()
+const { tasks, restCount, doneCount, completionRate, total } = useOnboardingTasks()
 
 /** 大字与「任务」分项条同源：都读任务清单现算的完成率，数据里的分项只留培训/评估两条独立指标 */
 const bars = computed(() =>
@@ -50,6 +70,22 @@ const bars = computed(() =>
 )
 
 const footerText = computed(() => ONBOARDING_CARD.footer.replace('{rest}', String(restCount.value)))
+
+/** 口径面板与屏上数字读同一份状态：勾选任务后展开的面板跟着改，不留快照 */
+const taskVars = computed(() => ({
+  rate: completionRate.value,
+  done: doneCount.value,
+  total,
+  rest: restCount.value,
+}))
+
+/** 输入项按任务标题对回清单，逐行给完成状态 */
+function stateVars(input: ProvenanceInput): Record<string, string> {
+  const task = tasks.value.find((item) => item.title === input.label)
+  return {
+    state: task?.done ? TASK_STATE_LABELS.done : TASK_STATE_LABELS.todo,
+  }
+}
 </script>
 
 <style scoped>
@@ -63,6 +99,12 @@ const footerText = computed(() => ONBOARDING_CARD.footer.replace('{rest}', Strin
   display: flex;
   align-items: center;
   justify-content: space-between;
+}
+
+.onboard__rate-wrap {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
 }
 
 .onboard__rate {
@@ -145,5 +187,9 @@ const footerText = computed(() => ONBOARDING_CARD.footer.replace('{rest}', Strin
   border-top: 1px solid var(--c-line);
   font-size: var(--fs-mini);
   color: var(--c-ink-3);
+}
+
+.onboard__prov {
+  margin-left: 6px;
 }
 </style>

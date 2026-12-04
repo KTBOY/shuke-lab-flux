@@ -7,7 +7,7 @@ import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import MetricProvenance from '@/components/dashboard/MetricProvenance.vue'
-import { PROGRESS_PROVENANCE } from '@/data/dashboard'
+import { ONBOARDING_PROVENANCE, PROGRESS_PROVENANCE } from '@/data/dashboard'
 
 const { items, shared } = PROGRESS_PROVENANCE
 const item = items.total
@@ -104,5 +104,61 @@ describe('MetricProvenance', () => {
     expect(events).toContain('pointerdown')
     expect(events).toContain('keydown')
     remove.mockRestore()
+  })
+
+  it('vars 填掉实时读数的占位符，inputVars 按行给状态', async () => {
+    const mounted = mount(MetricProvenance, {
+      props: {
+        item: ONBOARDING_PROVENANCE.items.rate,
+        shared: ONBOARDING_PROVENANCE.shared,
+        vars: { rate: 40, done: 2, total: 5 },
+        inputVars: (input: { label: string }) => ({
+          state: input.label === '入职面试' ? '已完成' : '未完成',
+        }),
+      },
+      attachTo: document.body,
+    })
+    wrapper = mounted
+
+    await mounted.get('button.prov__trigger').trigger('click')
+    const panel = document.getElementById(
+      String(mounted.get('button.prov__trigger').attributes('aria-controls')),
+    )
+    const text = (panel?.textContent ?? '').replace(/\s+/g, '')
+
+    expect(text).toContain('40%')
+    expect(text).toContain('2÷5=40%')
+    expect(text).not.toContain('{rate}')
+    expect(text).not.toContain('{state}')
+    expect(text).toContain('入职面试已完成')
+  })
+
+  it('缺值的占位符留空，不静默回退成 0', async () => {
+    const mounted = mount(MetricProvenance, {
+      props: {
+        item: ONBOARDING_PROVENANCE.items.rate,
+        shared: ONBOARDING_PROVENANCE.shared,
+        vars: { rate: 40 },
+      },
+      attachTo: document.body,
+    })
+    wrapper = mounted
+
+    await mounted.get('button.prov__trigger').trigger('click')
+    const panel = document.getElementById(
+      String(mounted.get('button.prov__trigger').attributes('aria-controls')),
+    )
+    const text = (panel?.textContent ?? '').replace(/\s+/g, '')
+    expect(text).toContain('÷=40%')
+    expect(text).not.toContain('0÷')
+  })
+
+  it('深色卡上的触发器带深色修饰类', () => {
+    const mounted = mount(MetricProvenance, {
+      props: { item, shared, tone: 'dark' as const },
+      attachTo: document.body,
+    })
+    wrapper = mounted
+    expect(mounted.get('button.prov__trigger').classes()).toContain('prov__trigger--dark')
   })
 })

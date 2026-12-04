@@ -8,7 +8,21 @@
       <h2 class="tasks__title">{{ ONBOARDING_TASKS.title }}</h2>
       <span class="tasks__head-meta">
         <span class="tasks__rest">{{ restText }}</span>
+        <MetricProvenance
+          tone="dark"
+          :item="ONBOARDING_PROVENANCE.items.rest"
+          :shared="ONBOARDING_PROVENANCE.shared"
+          :vars="taskVars"
+          :input-vars="stateVars"
+        />
         <strong class="tasks__count tnum">{{ doneCount }}/{{ total }}</strong>
+        <MetricProvenance
+          tone="dark"
+          :item="ONBOARDING_PROVENANCE.items.count"
+          :shared="ONBOARDING_PROVENANCE.shared"
+          :vars="taskVars"
+          :input-vars="stateVars"
+        />
       </span>
     </header>
 
@@ -56,9 +70,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import EmptyState from '@/components/dashboard/EmptyState.vue'
+import MetricProvenance from '@/components/dashboard/MetricProvenance.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { useOnboardingTasks } from '@/composables/useOnboardingTasks'
-import { ONBOARDING_TASKS } from '@/data/dashboard'
+import { ONBOARDING_PROVENANCE, ONBOARDING_TASKS, TASK_STATE_LABELS } from '@/data/dashboard'
+import type { ProvenanceInput } from '@/data/dashboard'
 
 defineOptions({ name: 'Dashboard-OnboardingTaskCard' })
 
@@ -68,6 +84,20 @@ const { tasks, doneCount, restCount, total, toggle } = useOnboardingTasks()
 const restText = computed(() =>
   ONBOARDING_TASKS.restChip.replace('{rest}', String(restCount.value)),
 )
+
+/** 口径面板与卡头读同一份清单状态：勾选一行，两个面板都跟着改 */
+const taskVars = computed(() => ({
+  done: doneCount.value,
+  total,
+  rest: restCount.value,
+}))
+
+function stateVars(input: ProvenanceInput): Record<string, string> {
+  const task = tasks.value.find((item) => item.title === input.label)
+  return {
+    state: task?.done ? TASK_STATE_LABELS.done : TASK_STATE_LABELS.todo,
+  }
+}
 </script>
 
 <style scoped>

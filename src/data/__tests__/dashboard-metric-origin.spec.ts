@@ -17,6 +17,7 @@ import {
   STAT_BARS,
   TIME_TRACKER_CARD,
   TIMER_PROVENANCE,
+  resolveProvenance,
 } from '@/data/dashboard'
 import type { MetricOrigin, ProvenanceItem, ProvenanceShared } from '@/data/dashboard'
 
@@ -55,6 +56,7 @@ function collectOrigins(): OriginRef[] {
   }
   refs.push({ where: 'ONBOARDING_CARD/footer', origin: ONBOARDING_CARD.footerOrigin })
   refs.push({ where: 'ONBOARDING_TASKS/restChip', origin: ONBOARDING_TASKS.restChipOrigin })
+  refs.push({ where: 'ONBOARDING_TASKS/count', origin: ONBOARDING_TASKS.countOrigin })
   for (const fact of INSIGHT_CARD.facts) {
     refs.push({ where: `INSIGHT_CARD/${fact.label}`, origin: fact.origin })
   }
@@ -98,6 +100,16 @@ describe('数字口径归属', () => {
     expect(decorative.length).toBeGreaterThan(0)
     for (const { where, origin } of decorative) {
       expect(origin.reason.trim(), where).not.toBe('')
+      expect(resolveProvenance(origin), where).toBeNull()
+    }
+  })
+
+  it('sourced 口径能解析成触发器要的那一项', () => {
+    for (const { where, origin } of sourcedOrigins()) {
+      const resolved = resolveProvenance(origin)
+      expect(resolved, where).not.toBeNull()
+      expect(resolved?.item.ariaLabel, where).not.toBe('')
+      expect(resolved?.shared.trigger, where).not.toBe('')
     }
   })
 

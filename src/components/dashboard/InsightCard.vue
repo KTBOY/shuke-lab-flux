@@ -12,7 +12,18 @@
     <ul class="insight__facts">
       <li v-for="fact in facts" :key="fact.label" class="fact" :title="fact.hint">
         <p class="fact__value tnum">{{ fact.value }}</p>
-        <p class="fact__label">{{ fact.label }}</p>
+        <p class="fact__label">
+          {{ fact.label }}
+          <span v-if="fact.prov">
+            <MetricProvenance
+              tone="dark"
+              :item="fact.prov.item"
+              :shared="fact.prov.shared"
+              :vars="taskVars"
+              :input-vars="stateVars"
+            />
+          </span>
+        </p>
       </li>
     </ul>
   </section>
@@ -20,13 +31,21 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import MetricProvenance from '@/components/dashboard/MetricProvenance.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { useOnboardingTasks } from '@/composables/useOnboardingTasks'
-import { INSIGHT_CARD, PROGRESS_DELTA, PROGRESS_INSIGHT } from '@/data/dashboard'
+import {
+  INSIGHT_CARD,
+  PROGRESS_DELTA,
+  PROGRESS_INSIGHT,
+  TASK_STATE_LABELS,
+  resolveProvenance,
+} from '@/data/dashboard'
+import type { ProvenanceInput } from '@/data/dashboard'
 
 defineOptions({ name: 'Dashboard-InsightCard' })
 
-const { doneCount, total, completionRate } = useOnboardingTasks()
+const { tasks, doneCount, total, completionRate } = useOnboardingTasks()
 
 /** 大数字与基线共用一次填充：占位符缺值就留空，不静默回退成 0 */
 function fill(template: string): string {
@@ -48,8 +67,23 @@ const facts = computed(() =>
     value: fill(fact.value),
     label: fact.label,
     hint: fill(fact.hint),
+    prov: resolveProvenance(fact.origin),
   })),
 )
+
+/** 入职任务那一格的口径与屏上数字同源：都读任务清单现算的完成率 */
+const taskVars = computed(() => ({
+  taskRate: completionRate.value,
+  done: doneCount.value,
+  total,
+}))
+
+function stateVars(input: ProvenanceInput): Record<string, string> {
+  const task = tasks.value.find((item) => item.title === input.label)
+  return {
+    state: task?.done ? TASK_STATE_LABELS.done : TASK_STATE_LABELS.todo,
+  }
+}
 </script>
 
 <style scoped>
@@ -127,6 +161,10 @@ const facts = computed(() =>
 }
 
 .fact__label {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
   margin: 0;
   color: var(--c-on-dark-soft);
   font-size: var(--fs-label);

@@ -5,7 +5,7 @@
 <template>
   <div class="accordion">
     <section
-      v-for="item in ACCORDION_ITEMS"
+      v-for="item in panels"
       :key="item.key"
       class="group"
       :class="{ 'is-open': isOpen(item.key) }"
@@ -41,6 +41,9 @@
                   <dt class="row__label">{{ row.label }}</dt>
                   <dd class="row__value" :class="{ 'is-emphasis': row.emphasis }">
                     {{ row.value }}
+                    <span v-if="row.prov" class="row__prov">
+                      <MetricProvenance :item="row.prov.item" :shared="row.prov.shared" />
+                    </span>
                   </dd>
                 </div>
               </dl>
@@ -57,13 +60,22 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
+import MetricProvenance from '@/components/dashboard/MetricProvenance.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
-import { ACCORDION_ITEMS, DEFAULT_ACTIVE_PANEL } from '@/data/dashboard'
+import { ACCORDION_ITEMS, DEFAULT_ACTIVE_PANEL, resolveProvenance } from '@/data/dashboard'
 
 defineOptions({ name: 'Dashboard-DeviceAccordion' })
 
 const activeKey = ref<string | null>(DEFAULT_ACTIVE_PANEL)
+
+/** 算出来的金额才挂触发器；演示常数在数据层标了「装饰性」，屏上不给假口径 */
+const panels = computed(() =>
+  ACCORDION_ITEMS.map((item) => ({
+    ...item,
+    rows: item.rows.map((row) => ({ ...row, prov: resolveProvenance(row.origin) })),
+  })),
+)
 
 /** 手风琴交互：再次点击已展开项则收起 */
 function toggle(key: string): void {
@@ -242,6 +254,10 @@ function isOpen(key: string): boolean {
 .row__value.is-emphasis {
   font-size: 12.5px;
   font-weight: 600;
+}
+
+.row__prov {
+  margin-left: 6px;
 }
 
 .tags {

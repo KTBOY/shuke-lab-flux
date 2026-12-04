@@ -8,6 +8,7 @@
     ref="triggerEl"
     type="button"
     class="prov__trigger"
+    :class="{ 'prov__trigger--dark': tone === 'dark' }"
     :aria-label="item.ariaLabel"
     :aria-expanded="open ? 'true' : 'false'"
     :aria-controls="panelId"
@@ -32,20 +33,20 @@
       </div>
 
       <p class="prov__value tnum">
-        {{ item.value }}<i>{{ item.unit }}</i>
+        {{ value }}<i>{{ item.unit }}</i>
       </p>
-      <p class="prov__note">{{ item.note }}</p>
+      <p class="prov__note">{{ note }}</p>
 
       <p class="prov__sub">{{ shared.inputsTitle }}</p>
       <ul class="prov__inputs">
-        <li v-for="input in item.inputs" :key="input.label" class="prov__input">
+        <li v-for="input in inputs" :key="input.label" class="prov__input">
           <span>{{ input.label }}</span>
           <span class="tnum">{{ input.value }}</span>
         </li>
       </ul>
 
       <p class="prov__sub">{{ shared.formulaTitle }}</p>
-      <p class="prov__formula tnum">{{ item.formula }}</p>
+      <p class="prov__formula tnum">{{ formula }}</p>
 
       <p class="prov__sub">{{ shared.statusTitle }}</p>
       <p class="prov__status">{{ shared.status }}</p>
@@ -54,17 +55,39 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, onScopeDispose, ref, useId, watch } from 'vue'
-import type { ProvenanceItem, ProvenanceShared } from '@/data/dashboard'
+import { computed, nextTick, onScopeDispose, ref, useId, watch } from 'vue'
+import type { ProvenanceInput, ProvenanceItem, ProvenanceShared } from '@/data/dashboard'
 
 defineOptions({ name: 'Dashboard-MetricProvenance' })
 
 interface Props {
   item: ProvenanceItem
   shared: ProvenanceShared
+  /** 深色卡上的触发器换浅色字：--c-ink-3 在深底上读不出来 */
+  tone?: 'light' | 'dark'
+  /** 实时读数的填充表：数据层只留 {占位符}，由调用方按当前状态给出 */
+  vars?: Record<string, string | number>
+  /** 输入项按行取值的填充表（任务清单每行的完成状态各不相同，不能共用一张表） */
+  inputVars?: (input: ProvenanceInput, index: number) => Record<string, string | number>
 }
 
-defineProps<Props>()
+const props = defineProps<Props>()
+
+/** 缺值留空而不是回退成 0：一个没给的口径数字不能凭空变成 0 */
+function fill(template: string, vars?: Record<string, string | number>): string {
+  if (!vars) return template
+  return template.replace(/\{(\w+)\}/g, (_match, key: string) => String(vars[key] ?? ''))
+}
+
+const value = computed(() => fill(props.item.value, props.vars))
+const note = computed(() => fill(props.item.note, props.vars))
+const formula = computed(() => fill(props.item.formula, props.vars))
+const inputs = computed(() =>
+  props.item.inputs.map((input, index) => ({
+    label: input.label,
+    value: fill(input.value, props.inputVars?.(input, index) ?? props.vars),
+  })),
+)
 
 const panelId = `prov-panel-${useId()}`
 const open = ref(false)
@@ -127,6 +150,14 @@ onScopeDispose(() => {
 
 .prov__trigger:hover {
   color: var(--c-ink);
+}
+
+.prov__trigger--dark {
+  color: var(--c-on-dark-soft);
+}
+
+.prov__trigger--dark:hover {
+  color: var(--c-on-dark);
 }
 
 .prov__trigger:focus-visible,

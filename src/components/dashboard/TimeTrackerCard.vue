@@ -17,11 +17,25 @@
         <div class="tracker__center">
           <strong class="tracker__value tnum">{{ display }}</strong>
           <span class="tracker__caption">{{ TIME_TRACKER_CARD.caption }}</span>
+          <MetricProvenance
+            :item="TIMER_PROVENANCE.items.elapsed"
+            :shared="TIMER_PROVENANCE.shared"
+            :vars="timerVars"
+          />
         </div>
       </div>
 
       <div class="tracker__side">
-        <p class="tracker__baseline">{{ TIME_TRACKER_CARD.targetLabel }}</p>
+        <p class="tracker__baseline">
+          {{ TIME_TRACKER_CARD.targetLabel }}
+          <span class="tracker__prov">
+            <MetricProvenance
+              :item="TIMER_PROVENANCE.items.target"
+              :shared="TIMER_PROVENANCE.shared"
+              :vars="timerVars"
+            />
+          </span>
+        </p>
 
         <div class="tracker__controls">
           <div class="tracker__group">
@@ -57,9 +71,15 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import MetricProvenance from '@/components/dashboard/MetricProvenance.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { useTimeTracker } from '@/composables/useTimeTracker'
-import { TIME_TRACKER_CARD } from '@/data/dashboard'
+import {
+  TIME_TRACKER_CARD,
+  TIMER_PROVENANCE,
+  TIMER_STATE_LABELS,
+  formatClock,
+} from '@/data/dashboard'
 
 defineOptions({ name: 'Dashboard-TimeTrackerCard' })
 
@@ -71,6 +91,14 @@ const { seconds, display, isRunning, start, pause } = useTimeTracker(
 const progress = computed(() =>
   Math.min(100, (seconds.value / TIME_TRACKER_CARD.targetSeconds) * 100),
 )
+
+/** 口径面板跟着计时器走：读数每跳一秒，面板里的已计时长与环比例一起更新 */
+const timerVars = computed(() => ({
+  elapsed: display.value,
+  target: formatClock(TIME_TRACKER_CARD.targetSeconds),
+  rate: Math.round(progress.value),
+  state: isRunning.value ? TIMER_STATE_LABELS.running : TIMER_STATE_LABELS.paused,
+}))
 </script>
 
 <style scoped>
@@ -174,6 +202,10 @@ const progress = computed(() =>
   margin: 0;
   font-size: var(--fs-mini);
   color: var(--c-ink-3);
+}
+
+.tracker__prov {
+  margin-left: 6px;
 }
 
 .tracker__controls {
