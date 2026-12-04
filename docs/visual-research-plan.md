@@ -1,0 +1,231 @@
+# 视觉与交互升级研究计划
+
+**Goal:** 用可核实的证据回答两个问题——X 上那些「Claude Code 生成的炫酷后台」到底是什么风格、Dribbble 有没有可参考的同类稿——再把结论收敛成这个 27 star 仓库能安全执行的分阶段计划。本文零代码改动；执行另开提交。
+
+**背景:** 仓库 27 star / 2 fork / 0 issue。写这份计划时发现本地 `main` 与远端分叉（本地领先 6、落后 19，共同祖先 `6ddfb8d`），远端已经把权限星图、⌘K 命令面板、深色模式、用户管理、登录守卫、动效第一批、换肤导出与数据诚实性全部做完。因此本计划的事实基线是**远端 `main`（`504c246`）**，不是本地旧基线。
+
+---
+
+## 事实核对（已验证，不是推测）
+
+| 事实                                                                   | 证据                                                                                                                                                                                                                                                                                                            | 对设计的影响                                                                                       |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| 官方 Claude Dashboards 的产品截图全是浅色克制风                        | 三张官方 PNG 由本会话下载并逐张查看：暖奶油底 + 白卡 + 1px 描边 + 柔和阴影，无渐变背景、无玻璃拟态、无霓虹                                                                                                                                                                                                      | 「炫酷暗色玻璃拟态」不是官方风格                                                                   |
+| 官方布局是卡片网格、无侧边导航                                         | bikeshare 版 3×2 指标砖 + 两张并排图表卡；Pie 版 3 等宽指标卡 + 通栏图表卡                                                                                                                                                                                                                                      | 排版可 bento 化，不需要侧边栏                                                                      |
+| 官方核心交互是溯源与刷新态                                             | 截图里每张图带 `Updated now` 与手动刷新按钮；官方文档写明「Click any number to see the query behind it」                                                                                                                                                                                                        | 功能差异化应落在「数字可溯源」                                                                     |
+| 官方产品里没有 3D / WebGL                                              | 三张官方截图零 3D                                                                                                                                                                                                                                                                                               | 3D 不是这条产品线的卖点                                                                            |
+| 「让 Claude 把它做成 3D」只有二手转述                                  | laozhang 博客转述 Sean Strong 的 LinkedIn；原帖被 302 到登录墙，正文未取得                                                                                                                                                                                                                                      | 不作为决策依据                                                                                     |
+| Claude Motion 产出可编辑动画代码，不是视频模型                         | 官方文章与 support 文档：「It doesn't use a video generation model」，可导出 MP4                                                                                                                                                                                                                                | 动效要可改参数，不是一次性渲染                                                                     |
+| 社区炫技清单自己给了上限                                               | mndr.ai 15 个单 HTML 动画清单：「One or two per page… All fifteen on one page feels like a demo reel.」，且要求包 `prefers-reduced-motion`                                                                                                                                                                      | 动效必须预算化                                                                                     |
+| 趋势复盘对 3D / 玻璃拟态 / 动态字体都是收敛或负面口径                  | dev.to《Web design trends 2026, six months later》：bento 成默认；玻璃拟态「survived but in a more restrained form」，实机掉 15–30% FPS；3D/WebGL「drain performance budgets」，单个 Spline hero 800kB–2MB JS；kinetic typography「almost never ships in production」（百分比均为该文自述，未独立核验）         | 性能预算是硬约束                                                                                   |
+| Dribbble 自己的评审口径反对炫技                                        | Dribbble Select 2026 官方文案：奖励「strong visual hierarchy and clear data grouping」「controlled visual density」；暗色是语气手段（「a serious, research-driven tone」）；强调色要克制；明确表扬「rather than relying on typical crypto aesthetics」                                                          | Dribbble 的年度标准本身就在劝退辉光渐变风                                                          |
+| 远端已实现权限星图 / ⌘K / 深色 / 用户管理 / 登录守卫 / 动效 / 换肤导出 | `src/components/permissions/PermissionStarMap.vue`、`src/components/command/CommandPalette.vue`、`src/composables/useColorMode.ts` + `tokens.css` 的 `:root[data-theme='dark']`、`src/components/users/*`、`src/views/LoginView.vue` + `useAuth.ts`、`src/composables/useCountUp.ts`、`src/data/themeBridge.ts` | 这些方向不需要再规划                                                                               |
+| 远端数据层已经把口径收口                                               | `src/data/dashboard.ts`：「合计口径以柱顶标签显示值为准」「三个事实块的数值全部取自本页其它卡的同一份数据，不另立口径」；`SampleBadge.vue` 示例数据角标                                                                                                                                                         | 溯源 UI 的成本比预想低，数据层已就位                                                               |
+| 远端**没有**任何溯源 UI                                                | 全仓 grep `provenance` / `溯源` / `数据来源` 只命中注释里的「口径」二字，没有可交互入口                                                                                                                                                                                                                         | 这是官方同款交互里唯一还缺的一块                                                                   |
+| 远端**没有**声明 `color-scheme`                                        | `git grep color-scheme origin/main -- src index.html` 只命中 `matchMedia('(prefers-color-scheme: dark)')`                                                                                                                                                                                                       | 深色模式下 UA 控件（select、滚动条、日期）仍按浅色渲染；浅色下也仍会被浏览器自动反色压掉低对比纹理 |
+| 远端依赖只有一项豁免                                                   | 远端 `AGENTS.md`：不新增运行时依赖、**没有 Pinia**、`sk-chart-duo` 必须精确锁 `0.1.1`                                                                                                                                                                                                                           | 本地保留的 pinia 与 0.2.0 升级必须重新登记白名单                                                   |
+| 本地 6 个未推送提交与远端冲突                                          | `ef69145` 全局 `color-scheme: light` 与远端深色模式冲突；`3fe1872` 依赖 pinia 与远端 AGENTS 冲突；`8069a18` / `b34054d` 的色彩总览双视图在远端不存在                                                                                                                                                            | 已定案：封存到 `wip/local-studio`，只重放 pinia+Studio 与 sk-chart 0.2.0                           |
+| Studio 基础层不依赖色彩总览                                            | `git grep colorOverview 3fe1872 -- src/dashboard-studio src/data/dashboardStudio.ts` = 0 命中                                                                                                                                                                                                                   | 可以独立重放                                                                                       |
+| Dribbble 单图页与 `/tags/`、`/search/` 被 WAF 拦截                     | `curl` 直连 / 走 7897 代理 / 带浏览器 UA 三种方式均 `202` 空 body                                                                                                                                                                                                                                               | 参考素材只能人工浏览采集                                                                           |
+| Dribbble `/shots?tags=` 端点可读且带 canonical 链接                    | 该端点返回完整 HTML 与 JSON-LD，下表链接均为 Dribbble 自己发布的 canonical 地址，不是拼出来的                                                                                                                                                                                                                   | 参考清单可核验                                                                                     |
+| 无头 Edge 本机可用                                                     | `--headless=new --screenshot` 首次检查时文件尚未写出（异步），随后确认 `base-dashboard.png` 已生成                                                                                                                                                                                                              | 像素基线可脚本化，不需要人工截图                                                                   |
+
+---
+
+## 结论：X 上那种「炫酷后台」是什么风格
+
+分三档回答：
+
+1. **能核实的部分（官方产品）**：浅色、克制、卡片网格、无侧边导航、零 3D；卖点是溯源（点数字看查询、每图带刷新态）、直接编辑、版本回滚。
+2. **无法核实的部分**：X 上的爆款帖本身。本次没有打开任何 X 链接，也没有任何已核实来源描述它们的视觉风格——「炫酷」的具体观感**目前无一手证据**，不能作为设计依据。
+3. **二手趋势口径（自述、未独立核验）**：暗色仍是主流、bento 成默认、玻璃拟态收敛、expressive typography、3D 性价比低。
+
+因此本计划把「特别的效果」落在**可验证的差异化**上：数字可溯源（官方同款交互，数据层已就位）、页面配色能力补齐（`color-scheme` 按主题声明）、动效预算化；暗色 / 3D / GSAP 一律默认不做。
+
+## 风格维度对照
+
+| 维度 | 一手证据（官方）                                                                                                                    | 二手趋势口径                                                                           | 远端现状                                                                                                         | 可借鉴度                     |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| 动效 | Motion 产出可编辑动画代码；社区清单：数字滚动、bento 入场、视差、磁吸、光标聚光、液态 blob；上限「每页一到两个」                    | charts drawing themselves；「motion should guide attention, never slow down the page」 | `useCountUp` 数字滚动、`card-pop` 弹簧错峰、`star-pop`、`detail-in` 等 10 个 keyframes，全局 reduced-motion 降级 | 已有余量，只需预算化         |
+| 功能 | dashboards / data stories / scrollyteller / narrated video；溯源（查询 + 刷新时间）；Claude Code artifacts 可筛选排序、版本历史回滚 | —                                                                                      | 星图、⌘K 问答、用户管理 CRUD、登录守卫、换肤导出、示例数据角标、空状态                                           | 高：只缺溯源                 |
+| 交互 | 点数字看查询；点标题/说明/图表直接改；Refresh data 按间隔与访问模式                                                                 | —                                                                                      | 悬停与键盘导航、命令面板、筛选、流动开关                                                                         | 高                           |
+| 排版 | 卡片网格、无侧边导航；3×2 指标砖 + 并排图表卡；3 等宽指标卡 + 通栏图表卡                                                            | bento 成默认；反潮流 anti-grid brutalism                                               | 面板/卡片圆角阶梯 + `.stage` 容器查询，宽屏四列                                                                  | 中：守住内容地板宽           |
+| 色彩 | 暖奶油底 + 白卡 + 1px 描边 + 柔和阴影，强调色克制                                                                                   | 暗色主流；玻璃拟态收敛                                                                 | 暖白画布 / 暖灰卡 / 白色控件 / 深墨展示带 / 黄色强调 + 整套 `[data-theme='dark']` 暖灰暗色阶梯                   | 高：只缺 `color-scheme` 声明 |
+| 3D   | 官方零 3D                                                                                                                           | 「make it 3D」二手；性能代价 800kB–2MB                                                 | 已有零依赖 WebGL 六胶囊（常驻、只切 `visible`）                                                                  | 已有资产，不引入 Three       |
+| 字体 | 大号数字 + 句首大写标签；细体无衬线或压缩粗体展示字                                                                                 | kinetic typography 几乎不上生产                                                        | Inter Variable + CJK 回退，display/kpi/metric/title/body/label/mini 七档                                         | 中                           |
+
+## Dribbble 结论
+
+**可以参考，但只能当「词汇表」，不能当抄稿。** 四条理由：
+
+1. Dribbble 展示的是静态效果图，不含交互态、异常态与性能成本；本仓库的可访问性与降级要求在效果图里不可见。
+2. 单图页与 `/tags/`、`/search/` 被 WAF 拦截，无法自动核对大图与热度。
+3. Dribbble 自己的年度评审口径（Select 2026）奖励层级与分组、克制密度、强调色配给，并明确反对「typical crypto aesthetics」——也就是说，平台上最出圈的那类辉光渐变稿，恰恰是它自己评审标准不鼓励的。
+4. 官方风格与本仓库现有语言一致（浅色、克制、卡片网格），而 Dribbble 大量「炫酷」稿是暗色玻璃拟态，抄过来等于推翻现有设计语言。
+
+参考清单（链接均为 Dribbble 发布的 canonical 地址；`verified` 表示调研子任务实际看过图，`page` 表示只核对了页面存在）：
+
+| 稿件                                                                        | 链接                                                                                            | 可借鉴点                                               | 证据     |
+| --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------ | -------- |
+| Tokenwise — AI Spend, Routing & Agent Telemetry（uixNinja）                 | https://dribbble.com/shots/27894525-Tokenwise-AI-Spend-Routing-Agent-Telemetry-Dashboard        | 浅色暖调 bento + 深色强调卡，最接近本仓库语言          | verified |
+| Dashboard Design for a Shopify Intelligence Platform（Zajno）               | https://dribbble.com/shots/27460154-Dashboard-Design-for-a-Shopify-Intelligence-Platform        | 同一套设计的浅色与深色双版本，可看令牌如何成对翻转     | verified |
+| UI Elements Bento for Business Finances App（SlabPixel）                    | https://dribbble.com/shots/27936326-UI-Elements-Bento-for-Business-Finances-App-Kova-i          | 最接近「炫酷」观感的一稿，用来确认它与本仓库语言的差距 | verified |
+| Investment Analytics — Dark Dashboard UI（Outcrowd）                        | https://dribbble.com/shots/27937629-Investment-Analytics-Dark-Dashboard-UI                      | 日历热力图、多环弧形仪表、斜纹面积图                   | verified |
+| Network Operations Center — 3D Incident Map（George Railean）               | https://dribbble.com/shots/27935029-Network-Operations-Center-3D-Incident-Map-RF-Visualization  | 3D 作为解释手段而非装饰的正面案例                      | verified |
+| Liquid Glass Interaction — WebGL2 Optical Study（uixNinja）                 | https://dribbble.com/shots/27840651-Liquid-Glass-Interaction-Real-Time-WebGL2-Optical-Study     | 玻璃拟态的性能代价参照（实时 WebGL2）                  | verified |
+| Interactive UI Bento — Micro-interactions & Cursor Choreography（uixNinja） | https://dribbble.com/shots/27878593-Interactive-UI-Bento-Micro-interactions-Cursor-Choreography | 动效优先的 bento，对照「每页一到两个」的上限           | page     |
+| Smart Payment Platform — Bento Grid（Outcrowd）                             | https://dribbble.com/shots/26921891-Smart-Payment-Platform-Bento-Grid                           | 纯 bento 栅格                                          | page     |
+
+可浏览端点（返回 200）：`https://dribbble.com/shots?tags=` + `dashboard`、`glassmorphism`、`bento`、`3d`、`dark`、`data-visualization`、`motion`、`ai`、`analytics`，可加 `&sort=popular&timeframe=year` 与 `&page=2`。年度精选只有四个机构类榜单：`https://dribbble.com/resources/agencies/ultimate-dribbble-select-best-shots`。
+
+人工采集清单（每张记 5 项）：布局骨架 / 色彩与描边 / 动效暗示 / 可迁移点 / 不可迁移原因。
+
+## 机制选型（一句话）
+
+不引入新渲染库、不改冻结文件、不推翻现有设计语言：把「特别的效果」落在①数字可溯源（官方同款交互，数据层已就位）②页面 `color-scheme` 按主题声明（补齐深色下的 UA 控件与浅色下的反色防御）③动效预算化；暗色 / 3D / GSAP 默认不做。
+
+---
+
+## 分阶段任务
+
+### P0：决策拍板（本文档，零代码）
+
+产出：本文；决策点默认值即生效口径。
+
+### P1：基线对齐后的遗留重放
+
+目标：把用户决定保留的两项搬到远端基线上，并保持六门全绿。
+
+- 重放 `pinia@3.0.4` + Dashboard Studio 基础层（`src/dashboard-studio/**`、`src/data/dashboardStudio.ts`、`src/main.ts` 注册、`vitest.config.ts` 覆盖率范围、`docs/dashboard-studio-*.md`）。
+- 重放 `sk-chart-duo` 0.1.1 → 0.2.0（`package.json`、`package-lock.json`、AGENTS 白名单登记）。
+- 不重放 `ef69145`（全局 `color-scheme: light`）与 `8069a18` / `b34054d`（色彩总览双视图）。
+- AGENTS.md 的依赖条款从「不新增运行时依赖 / 没有 Pinia」改为白名单制，并登记 pinia 与 0.2.0 的锁版与理由。
+
+验收：`npm ci` 后六门全绿（`lint:check`、`format:check`、`type-check`、`test:unit`、`build`、`cmp public/flux/index.html dist/flux/index.html`）；`wip/local-studio` 分支仍保留原 6 个提交；远端已实现的页面行为零变化（登录守卫、星图、⌘K、深色、换肤导出）。
+
+### P2：页面 `color-scheme` 按主题声明
+
+目标：深色模式下 UA 控件跟随变暗；浅色模式下继续挡住浏览器自动反色（保住斜纹等低对比纹理）。
+
+改动面：`src/styles/tokens.css`（`:root` 与 `:root[data-theme='dark']` 各声明一次）、`src/composables/useColorMode.ts`（切换时同步根元素 `color-scheme`，或纯 CSS 声明即可覆盖）、必要时 `index.html` 的 `meta`。
+
+验收：深色下 `getComputedStyle(document.documentElement).colorScheme` 为 `dark`、浅色下为 `light`；单测断言两套取值；深色下 select 下拉与滚动条不再浅色渲染（人工或截图确认）。
+
+### P3：数字可溯源（首切片：工时卡）
+
+目标：让「这个数怎么来的」可以点开看，且不伪造实时性。
+
+改动面：`src/data/dashboard.ts`（新增溯源文案与输入项）、新增 `src/components/dashboard/MetricProvenance.vue`、`WorkProgressCard.vue` / `ProgressInsightPanel.vue` 接线、对应单测。
+
+内容：日均 / 本周合计 / 环比 / 峰值四个数字各挂一个「口径」触发器，展开后显示口径说明、输入项（五个工作日工时）、计算式、数据状态（本地演示数据 · 无后端 · 不随时间刷新）。
+
+验收：
+
+- 四个数字都能展开口径，且口径里的合计 / 日均 / 环比与 `PROGRESS_*` 现算结果一致（单测断言，不写死）。
+- 不出现任何「最近刷新于 HH:MM」之类伪造实时字段。
+- 触发器有可访问名（`aria-label` / `aria-expanded` / `aria-controls`），键盘可达。
+- 文案全部在 `src/data/*.ts`，模板无中文句子字面量。
+- 六门全绿 + `cmp` 通过。
+
+### P4：溯源覆盖其余数字
+
+目标：把 P3 的触发器推广到 KPI、概览进度条、入职进度等数字。
+
+验收：每张卡的数字要么有口径，要么在数据层显式标注「装饰性数值，无口径」；单测覆盖。
+
+### P5：动效预算与登记
+
+目标：把「每页表演级动效 ≤2」写成可执行约束，并登记远端已有动效清单。
+
+改动面：`AGENTS.md` 追加动效预算条款；本文档登记现有动效清单。
+
+验收：不新增动效组件；与 `docs/superpowers/plans/2026-11-18-studio-workbench-motion.md`（另一会话的未跟踪计划）无重复文件。
+
+### P6：暗色 / 3D / GSAP（默认不做，需 D5–D7 放行）
+
+若放行：暗色已存在，无需再做；3D 与 GSAP 各自单开计划、单独锁版、单独验收。
+
+### P7：验证能力
+
+目标：让「改完能证明没坏」成立。
+
+内容：把无头 Edge 截图固化成基线脚本（已验证本机可用）；补一条包体预算断言，防止 3D / 玻璃拟态类改动悄悄抬包体。
+
+验收：基线截图可复现；包体预算断言进单测或构建脚本。
+
+---
+
+## 决策点（默认值即生效口径）
+
+| 编号 | 决策                               | 默认                                                | 理由                                                                                                                   |
+| ---- | ---------------------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| D1   | 基线对齐方式                       | 封存到 `wip/local-studio` 后切到远端                | 已定案（2026-12-04 用户选择）                                                                                          |
+| D2   | 是否保留 pinia + Studio 基础层     | 保留，并在 AGENTS 登记白名单                        | 已定案（2026-12-04 用户选择）                                                                                          |
+| D3   | 是否保留 sk-chart-duo 0.2.0 升级   | 保留                                                | 已定案；0.2.0 修好 dark 预设条纹与文字对比度并新增 `theme:'auto'` 与 scoped `color-scheme`，对已有深色模式的远端更合用 |
+| D4   | 是否重放全局 `color-scheme: light` | 不重放，改为 P2 的按主题声明                        | 全局 light 会破坏深色模式                                                                                              |
+| D5   | 是否引入 Three.js / TresJS         | 不引入                                              | 已有零依赖 WebGL 六胶囊，官方风格里也没有 3D                                                                           |
+| D6   | 是否引入 GSAP                      | 不引入                                              | CSS + 组件根 `--ease` / `--dur-*` 已够                                                                                 |
+| D7   | 每页「表演级」动效上限             | ≤2                                                  | 社区清单自己的上限；其余只做状态过渡                                                                                   |
+| D8   | Dribbble 参考采集方式              | 人工浏览 + 5 项清单                                 | 单图页与标签页被 WAF 拦截                                                                                              |
+| D9   | 动效轨道归属                       | 留给 `2026-11-18-studio-workbench-motion.md` 的会话 | 避免两会话写同一批文件                                                                                                 |
+| D10  | 是否恢复色彩总览入口               | 不恢复                                              | 远端没有该视图；`b34054d` 是用户决定                                                                                   |
+
+---
+
+## 风险与回退
+
+| 风险                                  | 等级 | 缓解 / 回退                                                                                                                                                                    |
+| ------------------------------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 重放 Studio 基础层与远端结构冲突      | 中   | 逐文件重放而非整提交 cherry-pick；冲突文件（`AGENTS.md`、`package.json`、`package-lock.json`、`src/main.ts`、`vitest.config.ts`）手工合并；`wip/local-studio` 保留原提交可回退 |
+| pinia 与远端 AGENTS「没有 Pinia」冲突 | 中   | 已定案保留；AGENTS 改为白名单制并写明理由与锁版                                                                                                                                |
+| 0.2.0 升级影响远端图表皮肤            | 中   | 远端用 `crestioChartTheme` + `themeBridge`；升级后重跑门禁并核对图表 DOM（条纹、折痕、`color-scheme`）                                                                         |
+| 溯源 UI 破坏卡片密度与克制感          | 中   | 首切片只做工时卡；触发器沿用现有 `icon-round` 尺寸；不达标就只保留数据层不接线                                                                                                 |
+| 口径文案与实际计算漂移                | 高   | 单测断言口径里的数字由数据源现算，不写死                                                                                                                                       |
+| 与另一会话的动效计划撞车              | 高   | D9 默认不接手；不动 `src/components/studio/**` 与 `base.css` keyframes                                                                                                         |
+| 像素回归缺失                          | 中   | 无头 Edge 已验证可用，基线脚本进 P7；不拿代码审查冒充视觉验收                                                                                                                  |
+
+---
+
+## 当前状态
+
+状态取值（不混用）：`待开始` / `进行中` / `已交付（本地）` / `已通过（带证据）` / `阻塞`
+
+| 阶段                         | 状态           | 备注                                  |
+| ---------------------------- | -------------- | ------------------------------------- |
+| P0 决策拍板                  | 已交付（本地） | 本文                                  |
+| P1 遗留重放                  | 待开始         | 基线已切到 `504c246`                  |
+| P2 `color-scheme` 按主题声明 | 待开始         |                                       |
+| P3 数字可溯源（首切片）      | 待开始         |                                       |
+| P4 溯源覆盖其余数字          | 待开始         |                                       |
+| P5 动效预算与登记            | 待开始         |                                       |
+| P6 暗色 / 3D / GSAP          | 待开始         | 默认不做                              |
+| P7 验证能力                  | 待开始         |                                       |
+| Dribbble 人工采集            | 阻塞           | 单图页与标签页被 WAF 拦截，需人工浏览 |
+
+## 偏差与取证口径
+
+- X 爆款帖的视觉风格**未核实**：本次没有打开任何 X 链接，也没有任何已核实来源描述其风格。
+- Sean Strong 的 LinkedIn 原帖被登录墙挡住，「make it 3D」只有二手转述。
+- 趋势百分比（82% 暗色、15–30% FPS、800kB–2MB、+23% 滚动深度）均为二手文章自述，未独立核验。
+- Dribbble 单图页与 `/tags/`、`/search/` 三种请求方式（直连 / 7897 代理 / 浏览器 UA）均 202 空 body；`/shots?tags=` 可读，参考清单的链接取自其 JSON-LD 的 canonical 地址。
+- Dribbble 稿件的点赞数与描述未核实，无法确认热度排序。
+- 无头 Edge 首次判定「不可用」是误判（截图文件异步写出，检查过早），已更正为可用。
+- 官方截图由调研子任务下载、本会话逐张查看（存于仓库外 `C:/Users/zhou/.qoder/bin/git/flux-research/`），非转述。
+
+## 复现命令
+
+```bash
+# 仓库与依赖事实
+git fetch origin && git log --oneline origin/main -3
+git grep -n "color-scheme" origin/main -- src index.html
+git grep -n -i "provenance\|溯源\|数据来源" origin/main -- src
+
+# Dribbble 反爬与可读端点
+curl -s -o /dev/null -w "%{http_code} %{size_download}\n" --noproxy '*' https://dribbble.com/tags/dashboard
+curl -s -o /dev/null -w "%{http_code}\n" --noproxy '*' "https://dribbble.com/shots?tags=dashboard"
+
+# 无头截图基线（注意：文件异步写出，命令返回后需等待）
+msedge --headless=new --disable-gpu --hide-scrollbars --window-size=1440,900 \
+  --virtual-time-budget=6000 --user-data-dir=<临时目录> \
+  --screenshot=<输出.png> "https://ktboy.github.io/shuke-lab-flux/#/dashboard"
+```
