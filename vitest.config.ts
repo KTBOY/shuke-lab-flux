@@ -16,6 +16,9 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    /* 只让 tokens.css 走真实 CSS 处理并注入文档，color-scheme 契约测试要读它的计算值；
+       其余 CSS 维持默认（替换成空串），避免拖慢用例 */
+    css: { include: [/\/styles\/tokens\.css$/] },
     /* jsdom 不实现 matchMedia，动效降级路径需要它才能被断言 */
     setupFiles: ['src/test/setup.ts'],
     include: ['src/**/__tests__/*.spec.ts'],
