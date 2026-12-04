@@ -13,14 +13,38 @@
 
     <div class="progress__body">
       <div class="progress__main">
-        <div class="progress__metric">
-          <p class="progress__value tnum">
-            {{ PROGRESS_WEEK_AVG }}<i>{{ PROGRESS_CARD.unit }}</i>
-          </p>
-          <p class="progress__caption">
-            {{ PROGRESS_CARD.caption }}
-            <span>{{ PROGRESS_CARD.subCaption }}</span>
-          </p>
+        <div class="progress__metrics">
+          <div class="progress__metric">
+            <p class="progress__value tnum">
+              {{ PROGRESS_WEEK_AVG }}<i>{{ PROGRESS_CARD.unit }}</i>
+              <span class="progress__prov">
+                <MetricProvenance
+                  :item="PROGRESS_PROVENANCE.items.avg"
+                  :shared="PROGRESS_PROVENANCE.shared"
+                />
+              </span>
+            </p>
+            <p class="progress__caption">
+              {{ PROGRESS_CARD.caption }}
+              <span>{{ PROGRESS_CARD.subCaption }}</span>
+            </p>
+          </div>
+
+          <div class="progress__metric">
+            <p class="progress__value tnum">
+              {{ PROGRESS_PEAK.hours }}<i>{{ PROGRESS_PEAK.unit }}</i>
+              <span class="progress__prov">
+                <MetricProvenance
+                  :item="PROGRESS_PROVENANCE.items.peak"
+                  :shared="PROGRESS_PROVENANCE.shared"
+                />
+              </span>
+            </p>
+            <p class="progress__caption">
+              {{ PROGRESS_PEAK.label }}
+              <span>{{ PROGRESS_PEAK.day }}</span>
+            </p>
+          </div>
         </div>
 
         <div ref="host" class="progress__chart" :style="chartBox"></div>
@@ -38,11 +62,18 @@ import { onMounted, onScopeDispose, ref, watch } from 'vue'
 import { FoldBarChart } from 'sk-chart-duo'
 import type { FoldBarDatum, ThemePack, TooltipPart } from 'sk-chart-duo'
 import ProgressInsightPanel from '@/components/dashboard/ProgressInsightPanel.vue'
+import MetricProvenance from '@/components/dashboard/MetricProvenance.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { useColorMode } from '@/composables/useColorMode'
 import { useDashboardTheme } from '@/composables/useDashboardTheme'
 import { crestioChartTheme } from '@/data/crestioChartTheme'
-import { PROGRESS_CARD, PROGRESS_DAYS, PROGRESS_WEEK_AVG } from '@/data/dashboard'
+import {
+  PROGRESS_CARD,
+  PROGRESS_DAYS,
+  PROGRESS_PEAK,
+  PROGRESS_PROVENANCE,
+  PROGRESS_WEEK_AVG,
+} from '@/data/dashboard'
 
 defineOptions({ name: 'Dashboard-WorkProgressCard' })
 
@@ -212,11 +243,22 @@ onScopeDispose(() => {
   }
 }
 
+/* 两个指标并排：日均与峰值同源同一组工时，并排后这一行高度不变，卡片首屏高度不受影响 */
+.progress__metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  margin-top: 6px;
+}
+
 .progress__metric {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  margin-top: 6px;
+}
+
+.progress__prov {
+  margin-left: 8px;
 }
 
 .progress__value {

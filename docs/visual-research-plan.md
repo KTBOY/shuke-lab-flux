@@ -179,7 +179,7 @@
 | 重放 Studio 基础层与远端结构冲突      | 中   | 逐文件重放而非整提交 cherry-pick；冲突文件（`AGENTS.md`、`package.json`、`package-lock.json`、`src/main.ts`、`vitest.config.ts`）手工合并；`wip/local-studio` 保留原提交可回退 |
 | pinia 与远端 AGENTS「没有 Pinia」冲突 | 中   | 已定案保留；AGENTS 改为白名单制并写明理由与锁版                                                                                                                                |
 | 0.2.0 升级影响远端图表皮肤            | 中   | 远端用 `crestioChartTheme` + `themeBridge`；升级后重跑门禁并核对图表 DOM（条纹、折痕、`color-scheme`）                                                                         |
-| 溯源 UI 破坏卡片密度与克制感          | 中   | 首切片只做工时卡；触发器沿用现有 `icon-round` 尺寸；不达标就只保留数据层不接线                                                                                                 |
+| 溯源 UI 破坏卡片密度与克制感          | 中   | 首切片只做工时卡；触发器是 10px 虚下划线文字按钮，不占卡片高度（实测卡片高 258.0、底边 933.6，与 PR #9 调过的 934 一致）；不达标就只保留数据层不接线                           |
 | 口径文案与实际计算漂移                | 高   | 单测断言口径里的数字由数据源现算，不写死                                                                                                                                       |
 | 与另一会话的动效计划撞车              | 高   | D9 默认不接手；不动 `src/components/studio/**` 与 `base.css` keyframes                                                                                                         |
 | 像素回归缺失                          | 中   | 无头 Edge 已验证可用，基线脚本进 P7；不拿代码审查冒充视觉验收                                                                                                                  |
@@ -190,17 +190,17 @@
 
 状态取值（不混用）：`待开始` / `进行中` / `已交付（本地）` / `已通过（带证据）` / `阻塞`
 
-| 阶段                         | 状态             | 备注                                                   |
-| ---------------------------- | ---------------- | ------------------------------------------------------ |
-| P0 决策拍板                  | 已交付（本地）   | 本文                                                   |
-| P1 遗留重放                  | 已交付（本地）   | 基线 `504c246`；五门绿，`format:check` 见偏差          |
-| P2 `color-scheme` 按主题声明 | 已通过（带证据） | 单测 2 例 + 浏览器实测根元素与原生 `select` 的 used 值 |
-| P3 数字可溯源（首切片）      | 待开始           |                                                        |
-| P4 溯源覆盖其余数字          | 待开始           |                                                        |
-| P5 动效预算与登记            | 待开始           |                                                        |
-| P6 暗色 / 3D / GSAP          | 待开始           | 默认不做                                               |
-| P7 验证能力                  | 待开始           |                                                        |
-| Dribbble 人工采集            | 阻塞             | 单图页与标签页被 WAF 拦截，需人工浏览                  |
+| 阶段                         | 状态             | 备注                                                      |
+| ---------------------------- | ---------------- | --------------------------------------------------------- |
+| P0 决策拍板                  | 已交付（本地）   | 本文                                                      |
+| P1 遗留重放                  | 已交付（本地）   | 基线 `504c246`；五门绿，`format:check` 见偏差             |
+| P2 `color-scheme` 按主题声明 | 已通过（带证据） | 单测 2 例 + 浏览器实测根元素与原生 `select` 的 used 值    |
+| P3 数字可溯源（首切片）      | 已通过（带证据） | 单测 11 例（数据 5 + 组件 6）+ 无头 Edge 实测浅/深/窄三档 |
+| P4 溯源覆盖其余数字          | 待开始           |                                                           |
+| P5 动效预算与登记            | 待开始           |                                                           |
+| P6 暗色 / 3D / GSAP          | 待开始           | 默认不做                                                  |
+| P7 验证能力                  | 待开始           |                                                           |
+| Dribbble 人工采集            | 阻塞             | 单图页与标签页被 WAF 拦截，需人工浏览                     |
 
 ## 偏差与取证口径
 
@@ -214,6 +214,11 @@
 - P1 提交前 `npm run format:check` 为红，唯一原因是另一会话尚未跟踪的 `docs/superpowers/plans/2026-11-18-studio-workbench-motion.md`；按并行会话纪律不改动该文件，本次改动的文件已用限定路径的 `npx prettier --check` 单独核过为干净。
 - P2 的 UA 控件只做到「原生 `<select>`（`appearance: auto`）的 used `color-scheme` 随主题取 dark / light」这一层证据；经典滚动条与下拉弹层没截到图：无头 Edge 用叠加式滚动条、内置浏览器无可见视口、弹层由系统渲染。
 - 浏览器里读 DOM 状态要在导航真正完成后读：`reload()` / `goto()` 返回早于入口脚本执行，此时读到的是未挂载状态（曾把「`data-theme` 为 null」误判成启动没恢复深色）。
+- P3 的浏览器证据来自「同源 iframe 探针页 + 无头 Edge 截图」：探针页把仪表盘装进 iframe，量完几何再点第一个触发器，把读数写进页面文本后截图。三档实测（1440 浅 / 1440 深 / 900 浅）：卡片 `top=675.6 h=258.0 bottom=933.6`（窄宽下 `h=258.0` 不变）、`cardOverflowX` 与 `metricsRow` 的 `scrollWidth === clientWidth`（无横向溢出）、四个触发器都是 `BUTTON` 且 `aria-label` / `aria-expanded` / `aria-controls` 齐全、`aria-controls` 各自指向独立面板、面板 300×344.6 居中（1440 下 `x=570.0 y=377.7`）、展开后焦点落在面板、深色面板底色取 `rgb(44,41,36)`（即 `--c-surface` 暗色值）。
+- P3 的「面板外按下关闭」与「Escape 关闭并归还焦点」只在 jsdom 里断言：无头 Edge 无法点击，内置浏览器没有可见视口；真实浏览器这一层未取证。
+- P3 顺手补了 `ProgressInsightPanel.vue` 缺失的 `AppIcon` 显式 import——该文件自远端 `d425073` 起就在模板里用 `<AppIcon>` 却没导入，环比箭头从未渲染；修后实测 `unresolvedAppIcon=0`、`deltaSvg=1`。
+- 900px 宽下顶部四条进度条的标签互相压字（存量问题，与 P3 无关）；按 AGENTS「不测量过就不改断点阈值」，只登记不动手。
+- 无头 Edge 必须带独立 `--user-data-dir`：本机默认 profile 被占用时进程静默退出、不写截图也不报错（本次排查到 20 个 `msedge.exe` 常驻后才定位）。
 
 ## 复现命令
 
@@ -227,8 +232,9 @@ git grep -n -i "provenance\|溯源\|数据来源" origin/main -- src
 curl -s -o /dev/null -w "%{http_code} %{size_download}\n" --noproxy '*' https://dribbble.com/tags/dashboard
 curl -s -o /dev/null -w "%{http_code}\n" --noproxy '*' "https://dribbble.com/shots?tags=dashboard"
 
-# 无头截图基线（注意：文件异步写出，命令返回后需等待）
+# 无头截图基线（注意：文件异步写出，命令返回后需等待；仪表盘卡片入场靠 IO/rAF，
+# 不加 --force-prefers-reduced-motion 只会截到导航与页头）
 msedge --headless=new --disable-gpu --hide-scrollbars --window-size=1440,900 \
-  --virtual-time-budget=6000 --user-data-dir=<临时目录> \
+  --force-prefers-reduced-motion --virtual-time-budget=6000 --user-data-dir=<临时目录> \
   --screenshot=<输出.png> "https://ktboy.github.io/shuke-lab-flux/#/dashboard"
 ```

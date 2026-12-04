@@ -289,6 +289,90 @@ export const PROGRESS_DELTA = {
   sentiment: 'neutral' as KpiSentiment,
 }
 
+/* ---------------- 工时数字的口径溯源 ---------------- */
+export interface ProgressProvenanceInput {
+  label: string
+  value: string
+}
+
+export interface ProgressProvenanceItem {
+  /** 触发器的可访问名：读屏念整句，而不是只念「口径」两个字 */
+  ariaLabel: string
+  /** 面板标题 */
+  title: string
+  /** 屏上那个数字，与现算同源；面板里再出现一次也不许走样 */
+  value: string
+  unit: string
+  /** 口径说明 */
+  note: string
+  /** 计算式，由输入项现拼，不写死 */
+  formula: string
+}
+
+/** 峰值日按标签口径取最大的一档，与图表默认高亮的那根柱同源 */
+const peakIndex = labelHours.reduce(
+  (best, hours, index) => (hours > labelHours[best] ? index : best),
+  0,
+)
+
+export const PROGRESS_PEAK = {
+  label: '峰值',
+  day: `周${PROGRESS_DAYS[peakIndex].label}`,
+  hours: labelHours[peakIndex].toFixed(1),
+  unit: '小时',
+}
+
+const sumFormula = labelHours.join(' + ')
+
+export const PROGRESS_PROVENANCE = {
+  shared: {
+    trigger: '口径',
+    inputsTitle: '输入项',
+    formulaTitle: '计算式',
+    statusTitle: '数据状态',
+    status: '本地演示数据 · 无后端 · 不随时间刷新',
+    close: '关闭',
+    inputs: PROGRESS_DAYS.map((day, index) => ({
+      label: `周${day.label}`,
+      value: `${labelHours[index].toFixed(1)} 小时`,
+    })) as ProgressProvenanceInput[],
+  },
+  items: {
+    avg: {
+      ariaLabel: '查看本周日均工时的口径',
+      title: '本周日均工时',
+      value: PROGRESS_WEEK_AVG,
+      unit: PROGRESS_CARD.unit,
+      note: '日均由本周合计除以工作日数得到，与合计同源。',
+      formula: `(${sumFormula}) ÷ ${PROGRESS_DAYS.length} = ${PROGRESS_WEEK_AVG}`,
+    },
+    total: {
+      ariaLabel: '查看本周合计工时的口径',
+      title: '本周合计工时',
+      value: PROGRESS_INSIGHT.total,
+      unit: PROGRESS_INSIGHT.unit,
+      note: '合计以柱顶标签显示值为准：先按一位小数取标签值再求和，避免同屏出现两个版本。',
+      formula: `${sumFormula} = ${PROGRESS_INSIGHT.total}`,
+    },
+    delta: {
+      ariaLabel: '查看环比上周的口径',
+      title: '环比上周',
+      value: PROGRESS_DELTA.hours,
+      unit: PROGRESS_CARD.unit,
+      note: `环比是本周合计减上周合计；上周合计是演示常数 ${PROGRESS_PREV_TOTAL} 小时。`,
+      formula: `${PROGRESS_INSIGHT.total} − ${PROGRESS_PREV_TOTAL} = ${PROGRESS_DELTA.hours} 小时（${PROGRESS_DELTA.percent}）`,
+    },
+    peak: {
+      ariaLabel: '查看峰值日工时的口径',
+      title: '峰值日工时',
+      value: PROGRESS_PEAK.hours,
+      unit: PROGRESS_PEAK.unit,
+      note: `峰值取五个工作日里标签值最大的一天（${PROGRESS_PEAK.day}）。`,
+      formula: `max(${labelHours.join(', ')}) = ${PROGRESS_PEAK.hours}`,
+    },
+  } as Record<'avg' | 'total' | 'delta' | 'peak', ProgressProvenanceItem>,
+}
+
 /* ---------------- 工时计时卡片 ---------------- */
 export const TIME_TRACKER_CARD = {
   title: '工时计时',

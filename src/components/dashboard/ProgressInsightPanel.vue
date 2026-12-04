@@ -8,14 +8,30 @@
 
     <div class="insight__figures">
       <div class="figure">
-        <span class="figure__label">{{ PROGRESS_INSIGHT.totalLabel }}</span>
+        <span class="figure__label">
+          {{ PROGRESS_INSIGHT.totalLabel }}
+          <span class="figure__prov">
+            <MetricProvenance
+              :item="PROGRESS_PROVENANCE.items.total"
+              :shared="PROGRESS_PROVENANCE.shared"
+            />
+          </span>
+        </span>
         <strong class="figure__value tnum">
           {{ PROGRESS_INSIGHT.total }}<i>{{ PROGRESS_INSIGHT.unit }}</i>
         </strong>
       </div>
 
       <div class="figure">
-        <span class="figure__label">{{ PROGRESS_DELTA.label }}</span>
+        <span class="figure__label">
+          {{ PROGRESS_DELTA.label }}
+          <span class="figure__prov">
+            <MetricProvenance
+              :item="PROGRESS_PROVENANCE.items.delta"
+              :shared="PROGRESS_PROVENANCE.shared"
+            />
+          </span>
+        </span>
         <strong class="figure__delta" :class="`figure__delta--${deltaTone}`">
           <AppIcon :name="PROGRESS_DELTA.dir === 'up' ? 'chevron-up' : 'chevron-down'" :size="12" />
           <span class="tnum">{{ PROGRESS_DELTA.hours }}</span>
@@ -43,7 +59,9 @@
 </template>
 
 <script setup lang="ts">
-import { PROGRESS_DELTA, PROGRESS_INSIGHT } from '@/data/dashboard'
+import MetricProvenance from '@/components/dashboard/MetricProvenance.vue'
+import AppIcon from '@/components/ui/AppIcon.vue'
+import { PROGRESS_DELTA, PROGRESS_INSIGHT, PROGRESS_PROVENANCE } from '@/data/dashboard'
 
 defineOptions({ name: 'Dashboard-ProgressInsightPanel' })
 
@@ -89,6 +107,10 @@ const deltaTone =
 .figure__label {
   font-size: var(--fs-label);
   color: var(--c-ink-2);
+}
+
+.figure__prov {
+  margin-left: 6px;
 }
 
 .figure__value {
