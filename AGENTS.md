@@ -8,8 +8,10 @@
    - 要改材质/交互 → 改 Vue 版(`src/composables/useFluidField.ts`、`src/components/flux/`、`src/views/FluxStudioView.vue`),旧版另开一次提交并说明理由。
 2. **主题数据存在两份**:`src/data/fluxThemes.ts` 是权威,旧页内联的 `CARDS` 是副本。新增或调整主题以 TS 为准,不要反过来。
 3. **禁止历史重写与强推**:仓库公开且已有 fork,`git push --force` / `filter-repo` / 改已有提交一律不做。
-4. **不新增运行时依赖**:没有 UI 组件库、没有图标库、没有原子 CSS 框架、没有 Pinia。加依赖要在提交说明里给理由。
-   - 唯一豁免:`sk-chart-duo`(SVG 图表库,零传递依赖)。**必须精确锁版 `0.1.1`**,不许写成 `^0.1.1`、不许被 `npm audit fix` / 升级脚本顺手动。0.1.1 的 license 是 GPL-3.0-only,2026-10-09 由作者本人确认接受(包与站点同属 ktboy,不存在被动传染),`docs/sk-chart-funnel-plan.md` §5 R1 的「D2 issue 落地前不升级」结论就此作废。**遗留**:`package.json` 仍写 `license: MIT`,而构建产物里已混入 GPL 代码,对外分发口径要不要一起改成 GPL-3.0-only 尚未决定。再开第二个豁免先在提交说明里写清理由。
+4. **运行时依赖白名单**:没有 UI 组件库、没有图标库、没有原子 CSS 框架。除以下精确锁版条目外,新增运行时依赖必须先获用户逐阶段批准并在本文登记,提交说明写清理由:
+   - `sk-chart-duo`(SVG 图表库,零传递依赖)。**必须精确锁版 `0.2.0`**,不许写成 `^0.2.0`、不许被 `npm audit fix` / 升级脚本顺手动。2026-12-03 经用户批准从 0.1.1 升级:0.2.0 修好了 dark 预设的条纹与文字对比度,并新增 `theme:'auto'` 跟随和 scoped `color-scheme` 声明;站点已有深浅两套主题,升级属依赖对齐,不改站点配色。0.2.0 的 license 是 GPL-3.0-only,2026-10-09 由作者本人确认接受(包与站点同属 ktboy,不存在被动传染),`docs/sk-chart-funnel-plan.md` §5 R1 的「D2 issue 落地前不升级」结论就此作废。**遗留**:`package.json` 仍写 `license: MIT`,而构建产物里已混入 GPL 代码,对外分发口径要不要一起改成 GPL-3.0-only 尚未决定。
+   - `pinia`(MIT,状态管理)。**必须精确锁版 `3.0.4`**,2026-11-05 随 Dashboard Studio 阶段 1 获批、2026-12-04 在远端基线上重放,不许升级到 4.x 或改成 `^3.0.4`。
+   - ECharts、vue-echarts、G6、Vue Flow、Grid Layout Plus、GSAP、Three.js、TresJS 尚未获批,不得提前安装;每个库进入对应阶段时单独锁版、单独验收。
 
 ## 代码约定
 
@@ -19,6 +21,7 @@
 - 文案与指标进 `src/data/*.ts`,模板里不出现中文句子字面量。
 - 带资源的组件必须自己收尾:rAF 订阅、`matchMedia` 监听、WebGL 上下文、事件监听一律在 `onScopeDispose` 里摘掉。
 - **六张 WebGL 胶囊必须常驻**:筛选只切 `visible` prop,不许用 `v-if` 增删卡片——那会销毁上下文并把流动进度清零。
+- Dashboard Studio 配置必须先有类型、运行时校验和版本字段,通过 Schema 解析后才能进入 store 或渲染;主题只走 Theme Registry,Widget 只走 Widget Registry,业务组件不得直接实例化底层渲染库。
 
 ## 动效与可访问性
 

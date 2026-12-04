@@ -2,6 +2,7 @@
  * @Author: zlc
  * @Description: 应用入口 —— 字体、设计令牌、基础样式、路由与根组件挂载
  */
+import { createPinia } from 'pinia'
 import { createApp } from 'vue'
 import '@fontsource-variable/inter'
 import '@/styles/tokens.css'
@@ -19,4 +20,4 @@ useColorMode().restoreColorMode()
 /* 登录态同理：守卫在首次导航就会读它，必须赶在路由装上之前恢复，否则刷新管理区会被误送去登录页 */
 useAuth().restore()
 
-createApp(App).use(router).mount('#app')
+createApp(App).use(createPinia()).use(router).mount('#app')
