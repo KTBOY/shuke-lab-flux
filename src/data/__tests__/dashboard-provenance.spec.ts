@@ -46,12 +46,14 @@ describe('工时口径溯源', () => {
     expect(PROGRESS_PEAK.day).toBe(`周${PROGRESS_DAYS[labelHours.indexOf(peak)].label}`)
   })
 
-  it('输入项覆盖全部工作日，值与柱顶标签一致', () => {
-    expect(shared.inputs).toHaveLength(PROGRESS_DAYS.length)
-    shared.inputs.forEach((input, index) => {
-      expect(input.label).toBe(`周${PROGRESS_DAYS[index].label}`)
-      expect(Number.parseFloat(input.value)).toBe(labelHours[index])
-    })
+  it('每个数字的输入项都覆盖全部工作日，值与柱顶标签一致', () => {
+    for (const item of Object.values(items)) {
+      expect(item.inputs).toHaveLength(PROGRESS_DAYS.length)
+      item.inputs.forEach((input, index) => {
+        expect(input.label).toBe(`周${PROGRESS_DAYS[index].label}`)
+        expect(Number.parseFloat(input.value)).toBe(labelHours[index])
+      })
+    }
   })
 
   it('计算式由输入项现拼，不写死', () => {

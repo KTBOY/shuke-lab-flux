@@ -87,7 +87,7 @@ describe('MetricProvenance', () => {
     expect(text).toContain(item.note)
     expect(text).toContain(item.formula)
     expect(text).toContain(shared.status)
-    for (const input of shared.inputs) {
+    for (const input of item.inputs) {
       expect(text).toContain(input.label)
       expect(text).toContain(input.value)
     }

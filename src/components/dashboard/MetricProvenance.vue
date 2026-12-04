@@ -38,7 +38,7 @@
 
       <p class="prov__sub">{{ shared.inputsTitle }}</p>
       <ul class="prov__inputs">
-        <li v-for="input in shared.inputs" :key="input.label" class="prov__input">
+        <li v-for="input in item.inputs" :key="input.label" class="prov__input">
           <span>{{ input.label }}</span>
           <span class="tnum">{{ input.value }}</span>
         </li>
@@ -55,32 +55,9 @@
 
 <script setup lang="ts">
 import { nextTick, onScopeDispose, ref, useId, watch } from 'vue'
+import type { ProvenanceItem, ProvenanceShared } from '@/data/dashboard'
 
 defineOptions({ name: 'Dashboard-MetricProvenance' })
-
-interface ProvenanceInput {
-  label: string
-  value: string
-}
-
-interface ProvenanceItem {
-  ariaLabel: string
-  title: string
-  value: string
-  unit: string
-  note: string
-  formula: string
-}
-
-interface ProvenanceShared {
-  trigger: string
-  inputsTitle: string
-  formulaTitle: string
-  statusTitle: string
-  status: string
-  close: string
-  inputs: ProvenanceInput[]
-}
 
 interface Props {
   item: ProvenanceItem

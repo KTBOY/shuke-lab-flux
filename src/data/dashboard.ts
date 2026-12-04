@@ -51,14 +51,36 @@ export interface StatBar {
   value: number
   /** 一词基线：这个百分比的分母是谁（占月计划 / 占季度目标……），与数值同屏出现 */
   baseline: string
+  /** 口径归属：必填——新增一条忘了标注就是类型错误 */
+  origin: MetricOrigin
 }
 
 /* 四条胶囊同一种轨道 + 同一种填充，差异只由数值（填充长度）表达，不再各换一种画法 */
 export const STAT_BARS: StatBar[] = [
-  { label: '面试量', value: 15, baseline: '占月计划' },
-  { label: '已录用', value: 15, baseline: '占季度目标' },
-  { label: '项目工时', value: 60, baseline: '占总工时' },
-  { label: '产出比', value: 10, baseline: '占月目标' },
+  {
+    label: '面试量',
+    value: 15,
+    baseline: '占月计划',
+    origin: { kind: 'decorative', reason: '演示数值：没有面试场次与月计划分母可核对' },
+  },
+  {
+    label: '已录用',
+    value: 15,
+    baseline: '占季度目标',
+    origin: { kind: 'decorative', reason: '演示数值：没有录用人数与季度目标分母可核对' },
+  },
+  {
+    label: '项目工时',
+    value: 60,
+    baseline: '占总工时',
+    origin: { kind: 'decorative', reason: '演示数值：没有项目工时与总工时的原始明细可核对' },
+  },
+  {
+    label: '产出比',
+    value: 10,
+    baseline: '占月目标',
+    origin: { kind: 'decorative', reason: '演示数值：没有产出量与月目标分母可核对' },
+  },
 ]
 
 /** 指标定性：delta 上不上色看含义不看方向，计数类涨跌无好坏一律 neutral */
@@ -74,7 +96,17 @@ export interface KpiStat {
   sentiment: KpiSentiment
   /** 近七周的相对高度（0–1）。只画形状、不标读数，避免和主数值口径打架 */
   trend: number[]
+  /** 三个读数各自的口径归属：主数值、环比、近七周点阵 */
+  origins: { value: MetricOrigin; delta: MetricOrigin; trend: MetricOrigin }
 }
+
+/** KPI 整卡都是没有明细的演示数值：三个读数共用同一条理由，不逐个编造出处 */
+const KPI_DECORATIVE_REASON = '演示数值：没有名册、在招岗位与项目台账明细可核对'
+const KPI_ORIGINS = {
+  value: { kind: 'decorative', reason: KPI_DECORATIVE_REASON },
+  delta: { kind: 'decorative', reason: KPI_DECORATIVE_REASON },
+  trend: { kind: 'decorative', reason: KPI_DECORATIVE_REASON },
+} satisfies KpiStat['origins']
 
 export const KPI_STATS: KpiStat[] = [
   {
@@ -84,6 +116,7 @@ export const KPI_STATS: KpiStat[] = [
     delta: 6,
     sentiment: 'neutral',
     trend: [0.35, 0.45, 0.4, 0.6, 0.55, 0.8, 1],
+    origins: KPI_ORIGINS,
   },
   {
     icon: 'person-plus',
@@ -92,6 +125,7 @@ export const KPI_STATS: KpiStat[] = [
     delta: 12,
     sentiment: 'neutral',
     trend: [0.2, 0.3, 0.5, 0.45, 0.7, 0.65, 0.9],
+    origins: KPI_ORIGINS,
   },
   {
     icon: 'briefcase',
@@ -100,6 +134,7 @@ export const KPI_STATS: KpiStat[] = [
     delta: -3,
     sentiment: 'neutral',
     trend: [0.9, 0.85, 0.8, 0.7, 0.75, 0.6, 0.55],
+    origins: KPI_ORIGINS,
   },
 ]
 
@@ -164,6 +199,8 @@ export interface InfoRow {
   value: string
   /** 合计类数值，视觉上加粗 */
   emphasis?: boolean
+  /** 口径归属：必填——档案字段同样要交代是常数还是算出来的 */
+  origin: MetricOrigin
 }
 
 export interface AccordionItem {
@@ -176,37 +213,100 @@ export interface AccordionItem {
   device?: { name: string; spec: string; image: string }
 }
 
+/* ---------------- 薪酬与养老金 ---------------- */
+/**
+ * 金额只在这里存一份：行文案、溯源面板的输入项与计算式都从这些常数现算，
+ * 避免屏上数字与口径各写一份、改一处另一处漂移。
+ */
+const PENSION_BASE = 24000
+/** 比例按百分数存（16 / 8），算金额时再除 100，避免 0.16 × 100 的浮点尾巴进标签 */
+const PENSION_EMPLOYER_RATE = 16
+const PENSION_PERSONAL_RATE = 8
+const SALARY_BASE = 18000
+const SALARY_ALLOWANCE = 3000
+const SALARY_BONUS = 3000
+
+function yuan(amount: number): string {
+  return `¥ ${amount.toLocaleString('en-US')}`
+}
+
+const pensionEmployer = Math.round((PENSION_BASE * PENSION_EMPLOYER_RATE) / 100)
+const pensionPersonal = Math.round((PENSION_BASE * PENSION_PERSONAL_RATE) / 100)
+const salaryGross = SALARY_BASE + SALARY_ALLOWANCE + SALARY_BONUS
+/** 屏上唯一扣除项就是个人养老金，实发必须对得平 */
+const salaryNet = salaryGross - pensionPersonal
+
 export const ACCORDION_ITEMS: AccordionItem[] = [
   {
     key: 'pension',
     label: '养老金缴纳',
     rows: [
-      { label: '缴纳基数', value: '¥ 24,000' },
-      { label: '单位缴纳 16%', value: '¥ 3,840' },
-      { label: '个人缴纳 8%', value: '¥ 1,920' },
+      {
+        label: '缴纳基数',
+        value: yuan(PENSION_BASE),
+        origin: { kind: 'decorative', reason: '演示常数：缴纳基数没有工资单可核对' },
+      },
+      {
+        label: `单位缴纳 ${PENSION_EMPLOYER_RATE}%`,
+        value: yuan(pensionEmployer),
+        origin: { kind: 'sourced', group: 'compensation', item: 'pensionEmployer' },
+      },
+      {
+        label: `个人缴纳 ${PENSION_PERSONAL_RATE}%`,
+        value: yuan(pensionPersonal),
+        origin: { kind: 'sourced', group: 'compensation', item: 'pensionPersonal' },
+      },
     ],
   },
   {
     key: 'devices',
     label: '办公设备',
-    rows: [{ label: '领用日期', value: '2023-04-17' }],
+    rows: [
+      {
+        label: '领用日期',
+        value: '2023-04-17',
+        origin: { kind: 'decorative', reason: '演示档案字段：领用日期没有资产台账可核对' },
+      },
+    ],
     device: { name: 'MacBook Air', spec: 'M1 版本', image: deviceImg },
   },
   {
     key: 'compensation',
     label: '薪酬汇总',
     rows: [
-      { label: '基本工资', value: '¥ 18,000' },
-      { label: '岗位津贴', value: '¥ 3,000' },
-      { label: '季度绩效', value: '¥ 3,000' },
-      /* 应发 24,000 − 个人养老金 1,920 = 22,080，屏上唯一扣除项就是养老金，实发必须对得平 */
-      { label: '实发合计', value: '¥ 22,080', emphasis: true },
+      {
+        label: '基本工资',
+        value: yuan(SALARY_BASE),
+        origin: { kind: 'decorative', reason: '演示常数：工资构成项没有工资单可核对' },
+      },
+      {
+        label: '岗位津贴',
+        value: yuan(SALARY_ALLOWANCE),
+        origin: { kind: 'decorative', reason: '演示常数：工资构成项没有工资单可核对' },
+      },
+      {
+        label: '季度绩效',
+        value: yuan(SALARY_BONUS),
+        origin: { kind: 'decorative', reason: '演示常数：工资构成项没有工资单可核对' },
+      },
+      {
+        label: '实发合计',
+        value: yuan(salaryNet),
+        emphasis: true,
+        origin: { kind: 'sourced', group: 'compensation', item: 'salaryNet' },
+      },
     ],
   },
   {
     key: 'benefits',
     label: '员工福利',
-    rows: [{ label: '生效状态', value: '已生效' }],
+    rows: [
+      {
+        label: '生效状态',
+        value: '已生效',
+        origin: { kind: 'decorative', reason: '演示档案字段：福利状态没有保单可核对' },
+      },
+    ],
     tags: ['五险一金', '补充医疗', '年度体检', '交通补贴', '弹性工时'],
   },
 ]
@@ -289,26 +389,7 @@ export const PROGRESS_DELTA = {
   sentiment: 'neutral' as KpiSentiment,
 }
 
-/* ---------------- 工时数字的口径溯源 ---------------- */
-export interface ProgressProvenanceInput {
-  label: string
-  value: string
-}
-
-export interface ProgressProvenanceItem {
-  /** 触发器的可访问名：读屏念整句，而不是只念「口径」两个字 */
-  ariaLabel: string
-  /** 面板标题 */
-  title: string
-  /** 屏上那个数字，与现算同源；面板里再出现一次也不许走样 */
-  value: string
-  unit: string
-  /** 口径说明 */
-  note: string
-  /** 计算式，由输入项现拼，不写死 */
-  formula: string
-}
-
+/* ---------------- 工时数字的峰值 ---------------- */
 /** 峰值日按标签口径取最大的一档，与图表默认高亮的那根柱同源 */
 const peakIndex = labelHours.reduce(
   (best, hours, index) => (hours > labelHours[best] ? index : best),
@@ -324,65 +405,28 @@ export const PROGRESS_PEAK = {
 
 const sumFormula = labelHours.join(' + ')
 
-export const PROGRESS_PROVENANCE = {
-  shared: {
-    trigger: '口径',
-    inputsTitle: '输入项',
-    formulaTitle: '计算式',
-    statusTitle: '数据状态',
-    status: '本地演示数据 · 无后端 · 不随时间刷新',
-    close: '关闭',
-    inputs: PROGRESS_DAYS.map((day, index) => ({
-      label: `周${day.label}`,
-      value: `${labelHours[index].toFixed(1)} 小时`,
-    })) as ProgressProvenanceInput[],
-  },
-  items: {
-    avg: {
-      ariaLabel: '查看本周日均工时的口径',
-      title: '本周日均工时',
-      value: PROGRESS_WEEK_AVG,
-      unit: PROGRESS_CARD.unit,
-      note: '日均由本周合计除以工作日数得到，与合计同源。',
-      formula: `(${sumFormula}) ÷ ${PROGRESS_DAYS.length} = ${PROGRESS_WEEK_AVG}`,
-    },
-    total: {
-      ariaLabel: '查看本周合计工时的口径',
-      title: '本周合计工时',
-      value: PROGRESS_INSIGHT.total,
-      unit: PROGRESS_INSIGHT.unit,
-      note: '合计以柱顶标签显示值为准：先按一位小数取标签值再求和，避免同屏出现两个版本。',
-      formula: `${sumFormula} = ${PROGRESS_INSIGHT.total}`,
-    },
-    delta: {
-      ariaLabel: '查看环比上周的口径',
-      title: '环比上周',
-      value: PROGRESS_DELTA.hours,
-      unit: PROGRESS_CARD.unit,
-      note: `环比是本周合计减上周合计；上周合计是演示常数 ${PROGRESS_PREV_TOTAL} 小时。`,
-      formula: `${PROGRESS_INSIGHT.total} − ${PROGRESS_PREV_TOTAL} = ${PROGRESS_DELTA.hours} 小时（${PROGRESS_DELTA.percent}）`,
-    },
-    peak: {
-      ariaLabel: '查看峰值日工时的口径',
-      title: '峰值日工时',
-      value: PROGRESS_PEAK.hours,
-      unit: PROGRESS_PEAK.unit,
-      note: `峰值取五个工作日里标签值最大的一天（${PROGRESS_PEAK.day}）。`,
-      formula: `max(${labelHours.join(', ')}) = ${PROGRESS_PEAK.hours}`,
-    },
-  } as Record<'avg' | 'total' | 'delta' | 'peak', ProgressProvenanceItem>,
-}
-
 /* ---------------- 工时计时卡片 ---------------- */
+/**
+ * 两个演示常数单独提出来：溯源面板要读它们，而溯源组的类型又要靠它们推断——
+ * 直接读 TIME_TRACKER_CARD 会和它身上的 origin 标注形成循环引用。
+ */
+const TIMER_INITIAL_SECONDS = 2 * 3600 + 35 * 60
+const TIMER_TARGET_SECONDS = 8 * 3600
+
 export const TIME_TRACKER_CARD = {
   title: '工时计时',
   /** 初始工时 02:35，展示格式 HH:MM */
-  initialSeconds: 2 * 3600 + 35 * 60,
+  initialSeconds: TIMER_INITIAL_SECONDS,
   /** 全天目标时长（秒）：圆环编码「已计时长 / 目标」，不再写死百分比 */
-  targetSeconds: 8 * 3600,
+  targetSeconds: TIMER_TARGET_SECONDS,
   /** 环下的一词基线：圆环的分母 */
   targetLabel: '目标 8 小时',
   caption: '工作时长',
+  /** 两个读数各自的口径归属：已计时长实时累加，目标时长是演示常数 */
+  origins: {
+    elapsed: { kind: 'sourced', group: 'timer', item: 'elapsed' },
+    target: { kind: 'sourced', group: 'timer', item: 'target' },
+  } satisfies { elapsed: MetricOrigin; target: MetricOrigin },
 }
 
 /* ---------------- 入职进度卡片 ---------------- */
@@ -397,19 +441,42 @@ export interface OnboardingBar {
    * 数据里不写第二份常数，避免同屏出现两个完成率。
    */
   fromTasks?: boolean
+  /** 口径归属：必填——分项条要么追到任务清单，要么写明没有记录可核对 */
+  origin: MetricOrigin
 }
 
 export const ONBOARDING_CARD = {
   title: '入职进度',
   bars: [
-    { label: '', value: 0, tag: '任务', variant: 'accent', fromTasks: true },
-    { label: '25%', value: 25, tag: '培训', variant: 'dark' },
-    { label: '0%', value: 0, tag: '评估', variant: 'plain' },
+    {
+      label: '',
+      value: 0,
+      tag: '任务',
+      variant: 'accent',
+      fromTasks: true,
+      origin: { kind: 'sourced', group: 'onboarding', item: 'rate' },
+    },
+    {
+      label: '25%',
+      value: 25,
+      tag: '培训',
+      variant: 'dark',
+      origin: { kind: 'decorative', reason: '演示数值：培训完成率没有课程记录可核对' },
+    },
+    {
+      label: '0%',
+      value: 0,
+      tag: '评估',
+      variant: 'plain',
+      origin: { kind: 'decorative', reason: '演示数值：评估尚未开始，没有评估记录可核对' },
+    },
   ] as OnboardingBar[],
   /** 未开始分项（value 为 0）的标记词：虚线描边之外再给一个文字 chip，不靠猜 */
   notStartedLabel: '未开始',
   /** 底部说明文案模板，{rest} 由任务清单实际数据填充 */
   footer: '还剩 {rest} 项待完成',
+  /** 底部待完成数的口径：与任务清单同源，不是另写的常数 */
+  footerOrigin: { kind: 'sourced', group: 'onboarding', item: 'rest' } satisfies MetricOrigin,
 }
 
 /* ---------------- 洞察卡片 ---------------- */
@@ -420,6 +487,8 @@ export interface InsightFact {
   label: string
   /** 解释只进 tooltip（title），不上屏成句；允许 {占位符} */
   hint: string
+  /** 口径归属：必填——三个事实块都指向本页其它卡的同一份数据 */
+  origin: MetricOrigin
 }
 
 export const INSIGHT_CARD = {
@@ -430,16 +499,19 @@ export const INSIGHT_CARD = {
       value: '{taskRate}%',
       label: '入职任务',
       hint: '已完成 {done}/{total} 项',
+      origin: { kind: 'sourced', group: 'insight', item: 'taskRate' },
     },
     {
       value: '{weekTotal}',
       label: '本周工时',
       hint: '单位：小时；环比上周 {deltaPercent}',
+      origin: { kind: 'sourced', group: 'insight', item: 'weekTotal' },
     },
     {
       value: '{devShare}%',
       label: '开发与修复',
       hint: '会议与评审 {meetingShare}%，临时插入 {insertShare}%',
+      origin: { kind: 'sourced', group: 'insight', item: 'devShare' },
     },
   ] as InsightFact[],
 }
@@ -451,22 +523,30 @@ export interface TaskItem {
   done: boolean
 }
 
+/**
+ * 清单条目单独提出来：溯源面板的输入项要读它，而它又挂在带 origin 标注的 ONBOARDING_TASKS 上——
+ * 两边互引会和溯源类型形成循环，所以条目自己先落成常量。
+ */
+const ONBOARDING_TASK_ITEMS: TaskItem[] = [
+  { icon: 'message', title: '入职面试', time: '9月13日 08:30', done: true },
+  { icon: 'zap', title: '团队会议', time: '9月13日 10:30', done: true },
+  { icon: 'disc', title: '项目同步', time: '9月13日 13:00', done: false },
+  { icon: 'paperclip', title: '讨论 Q3 目标', time: '9月13日 14:45', done: false },
+  { icon: 'link', title: 'HR 制度宣讲', time: '9月13日 16:30', done: false },
+]
+
 export const ONBOARDING_TASKS = {
   title: '入职任务清单',
   /** 卡头未完成计数标记的文案模板，{rest} 由清单实际状态填充；强调色只给它 */
   restChip: '还剩 {rest} 项',
+  /** 卡头待完成数的口径：与清单同源 */
+  restChipOrigin: { kind: 'sourced', group: 'onboarding', item: 'rest' } satisfies MetricOrigin,
   /** 全部完成时的空状态文案：清单还在（可点回），但「待办」一栏已经空了 */
   allDoneLabel: '全部完成',
   /** 清单一条都没有时的空状态文案 */
   emptyLabel: '暂无任务',
   /* 总数不再单列字段：一律以 items.length 为准，清单几行就是几项，不留幻影项 */
-  items: [
-    { icon: 'message', title: '入职面试', time: '9月13日 08:30', done: true },
-    { icon: 'zap', title: '团队会议', time: '9月13日 10:30', done: true },
-    { icon: 'disc', title: '项目同步', time: '9月13日 13:00', done: false },
-    { icon: 'paperclip', title: '讨论 Q3 目标', time: '9月13日 14:45', done: false },
-    { icon: 'link', title: 'HR 制度宣讲', time: '9月13日 16:30', done: false },
-  ] as TaskItem[],
+  items: ONBOARDING_TASK_ITEMS,
 }
 
 /* ---------------- 日程表卡片 ---------------- */
@@ -713,3 +793,278 @@ export const LOGIN_UI: LoginUi = {
   accountMenuLabel: '账号',
   logout: '退出登录',
 }
+
+/* ---------------- 数字口径溯源（通用模型） ---------------- */
+export interface ProvenanceInput {
+  label: string
+  value: string
+}
+
+export interface ProvenanceItem {
+  /** 触发器的可访问名：读屏念整句，而不是只念「口径」两个字 */
+  ariaLabel: string
+  /** 面板标题 */
+  title: string
+  /** 屏上那个数字；实时读数写成 {占位符}，由组件按当前状态填充，不在数据里存会过期的快照 */
+  value: string
+  unit: string
+  /** 口径说明 */
+  note: string
+  /** 计算式，由输入项现拼，不写死 */
+  formula: string
+  /** 这个数字用到的输入项 */
+  inputs: ProvenanceInput[]
+}
+
+export interface ProvenanceShared {
+  trigger: string
+  inputsTitle: string
+  formulaTitle: string
+  statusTitle: string
+  status: string
+  close: string
+}
+
+export interface ProvenanceGroup {
+  shared: ProvenanceShared
+  items: Record<string, ProvenanceItem>
+}
+
+/** 五组溯源共用同一套面板标签，只有「数据状态」各自如实写 */
+const PROVENANCE_LABELS = {
+  trigger: '口径',
+  inputsTitle: '输入项',
+  formulaTitle: '计算式',
+  statusTitle: '数据状态',
+  close: '关闭',
+} satisfies Omit<ProvenanceShared, 'status'>
+
+/** 五个工作日的标签值：工时卡与洞察卡共用同一份输入项 */
+const PROGRESS_INPUTS: ProvenanceInput[] = PROGRESS_DAYS.map((day, index) => ({
+  label: `周${day.label}`,
+  value: `${labelHours[index].toFixed(1)} 小时`,
+}))
+
+export const PROGRESS_PROVENANCE = {
+  shared: { ...PROVENANCE_LABELS, status: '本地演示数据 · 无后端 · 不随时间刷新' },
+  items: {
+    avg: {
+      ariaLabel: '查看本周日均工时的口径',
+      title: '本周日均工时',
+      value: PROGRESS_WEEK_AVG,
+      unit: PROGRESS_CARD.unit,
+      note: '日均由本周合计除以工作日数得到，与合计同源。',
+      formula: `(${sumFormula}) ÷ ${PROGRESS_DAYS.length} = ${PROGRESS_WEEK_AVG}`,
+      inputs: PROGRESS_INPUTS,
+    },
+    total: {
+      ariaLabel: '查看本周合计工时的口径',
+      title: '本周合计工时',
+      value: PROGRESS_INSIGHT.total,
+      unit: PROGRESS_INSIGHT.unit,
+      note: '合计以柱顶标签显示值为准：先按一位小数取标签值再求和，避免同屏出现两个版本。',
+      formula: `${sumFormula} = ${PROGRESS_INSIGHT.total}`,
+      inputs: PROGRESS_INPUTS,
+    },
+    delta: {
+      ariaLabel: '查看环比上周的口径',
+      title: '环比上周',
+      value: PROGRESS_DELTA.hours,
+      unit: PROGRESS_CARD.unit,
+      note: `环比是本周合计减上周合计；上周合计是演示常数 ${PROGRESS_PREV_TOTAL} 小时。`,
+      formula: `${PROGRESS_INSIGHT.total} − ${PROGRESS_PREV_TOTAL} = ${PROGRESS_DELTA.hours} 小时（${PROGRESS_DELTA.percent}）`,
+      inputs: PROGRESS_INPUTS,
+    },
+    peak: {
+      ariaLabel: '查看峰值日工时的口径',
+      title: '峰值日工时',
+      value: PROGRESS_PEAK.hours,
+      unit: PROGRESS_PEAK.unit,
+      note: `峰值取五个工作日里标签值最大的一天（${PROGRESS_PEAK.day}）。`,
+      formula: `max(${labelHours.join(', ')}) = ${PROGRESS_PEAK.hours}`,
+      inputs: PROGRESS_INPUTS,
+    },
+  },
+} satisfies ProvenanceGroup
+
+/** 任务清单的输入项：标题在数据里，完成状态由组件按当前勾选填充 */
+const TASK_INPUTS: ProvenanceInput[] = ONBOARDING_TASK_ITEMS.map((task) => ({
+  label: task.title,
+  value: '{state}',
+}))
+
+export const ONBOARDING_PROVENANCE = {
+  shared: { ...PROVENANCE_LABELS, status: '本地演示数据 · 任务可在清单里勾选 · 无后端' },
+  items: {
+    rate: {
+      ariaLabel: '查看入职任务完成率的口径',
+      title: '入职任务完成率',
+      value: '{rate}%',
+      unit: '',
+      note: '完成率 = 已完成任务数 ÷ 任务总数，四舍五入到整数；在清单里勾选任务会即时改写它。',
+      formula: '{done} ÷ {total} = {rate}%',
+      inputs: TASK_INPUTS,
+    },
+    rest: {
+      ariaLabel: '查看待完成任务数的口径',
+      title: '待完成任务数',
+      value: '{rest}',
+      unit: '项',
+      note: '待完成数 = 任务总数 − 已完成数；清单有几行就是几项，不留幻影项。',
+      formula: '{total} − {done} = {rest}',
+      inputs: TASK_INPUTS,
+    },
+  },
+  /** 输入项里的 {state} 由组件按当前勾选状态填充 */
+  stateDone: '已完成',
+  stateTodo: '未完成',
+} satisfies ProvenanceGroup & { stateDone: string; stateTodo: string }
+
+function hhmm(totalSeconds: number): string {
+  const hours = Math.floor(totalSeconds / 3600)
+  const minutes = Math.floor((totalSeconds % 3600) / 60)
+  return [hours, minutes].map((value) => String(value).padStart(2, '0')).join(':')
+}
+
+export const TIMER_PROVENANCE = {
+  shared: { ...PROVENANCE_LABELS, status: '本地演示数据 · 计时器在本地按秒累加 · 无后端校准' },
+  items: {
+    elapsed: {
+      ariaLabel: '查看已计时长的口径',
+      title: '已计时长',
+      value: '{elapsed}',
+      unit: '',
+      note: `已计时长从初始 ${hhmm(TIMER_INITIAL_SECONDS)} 起按秒累加，暂停时不走；没有后端校准，刷新页面会回到初始值。`,
+      formula: `初始 ${hhmm(TIMER_INITIAL_SECONDS)} + 打开后经过的时长 = {elapsed}`,
+      inputs: [
+        { label: '初始时长', value: hhmm(TIMER_INITIAL_SECONDS) },
+        { label: '计时状态', value: '{state}' },
+      ],
+    },
+    target: {
+      ariaLabel: '查看目标时长的口径',
+      title: '全天目标时长',
+      value: '{target}',
+      unit: '',
+      note: '目标时长是演示常数；圆环按「已计时长 ÷ 目标」编码，不写死百分比。',
+      formula: '{elapsed} ÷ {target} = {rate}%（圆环填充比例）',
+      inputs: [
+        { label: '已计时长', value: '{elapsed}' },
+        { label: '目标时长', value: '{target}' },
+      ],
+    },
+  },
+  /** 输入项里的 {state} 由组件按计时器当前状态填充 */
+  stateRunning: '计时中',
+  statePaused: '已暂停',
+} satisfies ProvenanceGroup & { stateRunning: string; statePaused: string }
+
+const compositionSum = PROGRESS_INSIGHT.composition.reduce((sum, row) => sum + row.value, 0)
+
+export const INSIGHT_PROVENANCE = {
+  shared: {
+    ...PROVENANCE_LABELS,
+    status: '本地演示数据 · 三个事实块全部取自本页其它卡的同一份数据',
+  },
+  items: {
+    taskRate: {
+      ariaLabel: '查看入职任务占比的口径',
+      title: '入职任务',
+      value: '{taskRate}%',
+      unit: '',
+      note: '与入职进度卡同源：读任务清单现算的完成率，不另立口径。',
+      formula: '{done} ÷ {total} = {taskRate}%',
+      inputs: TASK_INPUTS,
+    },
+    weekTotal: {
+      ariaLabel: '查看本周工时的口径',
+      title: '本周工时',
+      value: PROGRESS_INSIGHT.total,
+      unit: PROGRESS_INSIGHT.unit,
+      note: '与工作进度卡同源：五个工作日的柱顶标签值求和。',
+      formula: `${sumFormula} = ${PROGRESS_INSIGHT.total}`,
+      inputs: PROGRESS_INPUTS,
+    },
+    devShare: {
+      ariaLabel: '查看开发与修复占比的口径',
+      title: '开发与修复',
+      value: `${PROGRESS_INSIGHT.composition[0].value}%`,
+      unit: '',
+      note: '与工时构成同源：三项占比取自同一份构成数据，不另写无出处的估算。',
+      formula: `${PROGRESS_INSIGHT.composition.map((row) => `${row.label} ${row.value}%`).join(' + ')} = ${compositionSum}%`,
+      inputs: PROGRESS_INSIGHT.composition.map((row) => ({
+        label: row.label,
+        value: `${row.value}%`,
+      })),
+    },
+  },
+} satisfies ProvenanceGroup
+
+export const COMPENSATION_PROVENANCE = {
+  shared: { ...PROVENANCE_LABELS, status: '本地演示数据 · 金额为演示常数 · 无工资单可核对' },
+  items: {
+    pensionEmployer: {
+      ariaLabel: '查看单位缴纳养老金的口径',
+      title: '单位缴纳养老金',
+      value: yuan(pensionEmployer),
+      unit: '',
+      note: `按缴纳基数 × 单位比例计算；比例 ${PENSION_EMPLOYER_RATE}% 是演示常数。`,
+      formula: `${yuan(PENSION_BASE)} × ${PENSION_EMPLOYER_RATE}% = ${yuan(pensionEmployer)}`,
+      inputs: [
+        { label: '缴纳基数', value: yuan(PENSION_BASE) },
+        { label: '单位比例', value: `${PENSION_EMPLOYER_RATE}%` },
+      ],
+    },
+    pensionPersonal: {
+      ariaLabel: '查看个人缴纳养老金的口径',
+      title: '个人缴纳养老金',
+      value: yuan(pensionPersonal),
+      unit: '',
+      note: `按缴纳基数 × 个人比例计算；比例 ${PENSION_PERSONAL_RATE}% 是演示常数。`,
+      formula: `${yuan(PENSION_BASE)} × ${PENSION_PERSONAL_RATE}% = ${yuan(pensionPersonal)}`,
+      inputs: [
+        { label: '缴纳基数', value: yuan(PENSION_BASE) },
+        { label: '个人比例', value: `${PENSION_PERSONAL_RATE}%` },
+      ],
+    },
+    salaryNet: {
+      ariaLabel: '查看实发合计的口径',
+      title: '实发合计',
+      value: yuan(salaryNet),
+      unit: '',
+      note: '应发合计减去个人缴纳的养老金；屏上唯一扣除项就是养老金，所以实发必须对得平。',
+      formula: `${yuan(SALARY_BASE)} + ${yuan(SALARY_ALLOWANCE)} + ${yuan(SALARY_BONUS)} − ${yuan(pensionPersonal)} = ${yuan(salaryNet)}`,
+      inputs: [
+        { label: '基本工资', value: yuan(SALARY_BASE) },
+        { label: '岗位津贴', value: yuan(SALARY_ALLOWANCE) },
+        { label: '季度绩效', value: yuan(SALARY_BONUS) },
+        { label: '个人缴纳养老金', value: yuan(pensionPersonal) },
+      ],
+    },
+  },
+} satisfies ProvenanceGroup
+
+export const PROVENANCE_GROUPS = {
+  progress: PROGRESS_PROVENANCE,
+  onboarding: ONBOARDING_PROVENANCE,
+  timer: TIMER_PROVENANCE,
+  insight: INSIGHT_PROVENANCE,
+  compensation: COMPENSATION_PROVENANCE,
+} as const
+
+export type ProvenanceGroupId = keyof typeof PROVENANCE_GROUPS
+
+/**
+ * 每个数字的口径归属：要么指向某一组溯源里的某一项（sourced，能追到输入项与计算式），
+ * 要么显式标注装饰性并写明原因（decorative）。字段在数据接口上是必填的，
+ * 新增数字忘了标注就是类型错误——这是「屏上不出现无出处数字」的编译期守卫。
+ */
+export type MetricOrigin =
+  | {
+      [K in ProvenanceGroupId]: {
+        kind: 'sourced'
+        group: K
+        item: keyof (typeof PROVENANCE_GROUPS)[K]['items']
+      }
+    }[ProvenanceGroupId]
+  | { kind: 'decorative'; reason: string }
