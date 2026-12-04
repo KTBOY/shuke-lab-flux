@@ -30,6 +30,9 @@
 - `prefers-reduced-motion` 已在 `src/styles/base.css` 全局降级(含 `transition-delay` 归零),**不要**在组件里再写一套媒体查询。
 - 可交互元素要有可访问名:`aria-label` / `aria-pressed` / `aria-current`;会变的数字挂 `aria-live="polite"`。
 - 外链一律 `target="_blank" rel="noopener noreferrer"`。
+- **动效预算:同屏同时可见的「表演级」动效 ≤2**(2026-12-05 登记,现行清单见 `docs/visual-research-plan.md` 的 P5)。表演级 = 整屏编排的入场(错峰弹簧)、数字滚动、轨迹光点、液态/流动渲染;单元素一次性、≤400ms 的淡入/位移/填充,以及 hover、展开、面板开合算状态过渡,不占预算。
+- **常驻循环动效默认必须暂停**:靠 `animation-play-state` 或 `visible` prop 按需激活,不许新增无条件 `infinite`。
+- 新增表演级动效前先在 `docs/visual-research-plan.md` 的动效清单登记(页面 / 触发条件 / 降级方式);超预算先砍旧的,不叠新的。
 
 ## 命名与文件
 
