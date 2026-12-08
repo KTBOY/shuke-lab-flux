@@ -8,7 +8,7 @@
 
     <div class="nav__menu-wrap" :data-at-start="atStart" :data-at-end="atEnd">
       <ul ref="menuRef" class="nav__menu" @scroll.passive="syncEdges">
-        <li v-for="item in NAV_ITEMS" :key="item">
+        <li v-for="item in visibleNavItems" :key="item">
           <!-- 真跳转的项渲染成链接（才有中键/新窗口能力），高亮由当前路由决定 -->
           <RouterLink
             v-if="item === COLOR_LAB_NAV_LABEL"
@@ -184,6 +184,7 @@ import {
   AUTHOR,
   BRAND,
   COLOR_LAB_NAV_LABEL,
+  HIDDEN_ENTRY_LABELS,
   LOGIN_UI,
   NAV_ITEMS,
   PERMISSIONS_NAV_LABEL,
@@ -217,6 +218,11 @@ const { openPalette } = useCommandPalette()
 const activeNav = ref<string>(ACTIVE_NAV)
 const linksOpen = ref(false)
 const linksWrap = ref<HTMLElement | null>(null)
+
+/** 暂时隐藏的入口由数据层名单决定，这里只做过滤 */
+const visibleNavItems = computed(() =>
+  NAV_ITEMS.filter((item) => !HIDDEN_ENTRY_LABELS.includes(item)),
+)
 
 /** 实验室两项（Vue 版与旧版单文件）共用一个入口，用户管理与星图各自成项，高亮跟着路由走；其余是模板里的占位菜单 */
 const activeLabel = computed(() => {

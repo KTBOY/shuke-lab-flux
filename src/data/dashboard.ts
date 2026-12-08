@@ -34,6 +34,13 @@ export const NAV_ITEMS = [
 
 export const ACTIVE_NAV = '仪表盘'
 
+/** 暂时隐藏的入口标签：顶部导航与 ⌘K 面板共用这一份，清空数组即可恢复 */
+export const HIDDEN_ENTRY_LABELS: readonly string[] = [
+  '仪表盘',
+  USERS_NAV_LABEL,
+  PERMISSIONS_NAV_LABEL,
+]
+
 export const BRAND = 'Crestio'
 export const SETTING_LABEL = '设置'
 export const WELCOME_TITLE = '欢迎回来'

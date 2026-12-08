@@ -160,7 +160,8 @@ import {
   isQuestionLike,
   searchCommands,
 } from '@/data/commandPalette'
-import type { CommandItem, PermissionAnswer } from '@/data/commandPalette'
+import type { CommandGroup, CommandItem, PermissionAnswer } from '@/data/commandPalette'
+import { HIDDEN_ENTRY_LABELS } from '@/data/dashboard'
 import { ROUTE_NAME } from '@/router'
 
 defineOptions({ name: 'Command-Palette' })
@@ -192,7 +193,17 @@ const answer = computed<PermissionAnswer | null>(() => {
 
 const summary = computed(() => (answer.value ? answerSummary(answer.value) : ''))
 
-const groups = computed(() => (answer.value ? [] : searchCommands(query.value)))
+/** 暂时隐藏：名单里的页面入口，以及只会跳去权限星图的实体条目 */
+function isEntryHidden(item: CommandItem): boolean {
+  return item.kind === 'entity' || HIDDEN_ENTRY_LABELS.includes(item.label)
+}
+
+const groups = computed<CommandGroup[]>(() => {
+  if (answer.value) return []
+  return searchCommands(query.value)
+    .map((group) => ({ ...group, items: group.items.filter((item) => !isEntryHidden(item)) }))
+    .filter((group) => group.items.length > 0)
+})
 const flatItems = computed(() => flattenGroups(groups.value))
 
 /** 搜索无果且输入非空时，给一条「用问答试试」的入口行（排在全部结果之后） */
