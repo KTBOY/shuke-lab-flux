@@ -6,7 +6,11 @@
  *   BASE_URL=http://127.0.0.1:4173 npm run baseline   复用已在跑的服务
  *   OUT_DIR=.qoder/tmp/baseline-2 npm run baseline    换目录（跑两次比对 sha256 用）
  * 可复现口径：模拟 prefers-reduced-motion 让入场动画与数字滚动直接落终态、FLUX 胶囊走静态帧，
- * 再等网络静默与字体就绪后才截；同一台机器重复跑应得到逐字节相同的 PNG。
+ * 用新文档初始化脚本冻结 Date.now 与 Math.random（登录页的随机验证码、左栏时钟与工作台问候读的是设备时间），
+ * 再等网络静默与字体就绪后才截，并连拍到相邻两张逐字节一致（图表库的动画不吃减弱动效）；
+ * 每个镜头另起一个全新浏览器实例，避免上一镜头留下的合成器与栅格缓存影响这一镜头的文字抗锯齿。
+ * 同一台机器重复跑应得到逐字节相同的 PNG。
+ * 冻结只发生在基线脚本里，生产页面照常读设备时间、照常生成新的验证码。
  */
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -28,6 +32,20 @@ const DEMO_USER = 'zhou-mingyuan'
 
 const DEFAULT_VIEWPORT = { width: 1440, height: 900 }
 
+/** 冻结时刻：样本锚点当天的上午十点，问候日期与左栏时钟因此与样本同期 */
+const FROZEN_NOW = Date.parse('2026-12-10T10:00:00+08:00')
+
+/** 冻结时钟与随机数：登录页的验证码、左栏时钟与工作台问候都读设备时间，不冻结就没有可比的 sha256 */
+const FREEZE_SOURCE = `(() => {
+  const frozen = ${FROZEN_NOW};
+  Date.now = () => frozen;
+  let seed = 20261210;
+  Math.random = () => {
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    return seed / 4294967296;
+  };
+})();`
+
 /* 旧版单文件页 public/flux/index.html 不入基线：它无条件跑 rAF 且初相位随机，冻结文件又不能改 */
 const SHOTS = [
   { name: 'flux-home', hash: '#/', auth: false },
@@ -38,6 +56,14 @@ const SHOTS = [
     hash: '#/dashboard',
     auth: true,
     viewport: { width: 900, height: 1200 },
+  },
+  { name: 'workbench', hash: '#/dashboard/workbench', auth: true },
+  { name: 'workbench-dark', hash: '#/dashboard/workbench', auth: true, mode: 'dark' },
+  {
+    name: 'workbench-narrow',
+    hash: '#/dashboard/workbench',
+    auth: true,
+    viewport: { width: 390, height: 844 },
   },
   { name: 'permissions', hash: '#/permissions', auth: true },
   { name: 'users', hash: '#/users', auth: true },
@@ -55,6 +81,13 @@ const READY_EXPRESSION = `(async () => {
 
 const QUIET_MS = 300
 const SETTLE_TIMEOUT_MS = 30000
+const STABLE_ATTEMPTS = 6
+const STABLE_GAP_MS = 250
+/**
+ * 入场编排结束后卡片才退出合成层，退出前后各栅格一次、结果不同；
+ * 两次跑基线落在哪一次取决于机器当时的快慢。留够编排时长再截，栅格状态就唯一了。
+ */
+const HOLD_AFTER_SETTLE_MS = 1500
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
 
 function findEdge() {
@@ -156,7 +189,10 @@ function seedSource(shot) {
     [COLOR_MODE_KEY, shot.mode ?? 'light'],
     [THEME_KEY, null],
   ]
-  return `try{for(const [k,v] of ${JSON.stringify(entries)}){if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}}catch{}`
+  return [
+    FREEZE_SOURCE,
+    `try{for(const [k,v] of ${JSON.stringify(entries)}){if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}}catch{}`,
+  ].join('\n')
 }
 
 async function evaluate(cdp, expression) {
@@ -204,6 +240,81 @@ async function capture(cdp) {
   return { bytes: Buffer.from(data, 'base64'), width: clip.width, height: clip.height }
 }
 
+/**
+ * 图表库的入场与激活动画不吃 prefers-reduced-motion，单次截图可能落在动画中途。
+ * 连拍到相邻两张逐字节一致再落盘，基线才可复现；始终不稳定时退回最后一张并标记 stable=false。
+ */
+async function captureStable(cdp) {
+  let previous = await capture(cdp)
+  for (let attempt = 0; attempt < STABLE_ATTEMPTS; attempt += 1) {
+    await sleep(STABLE_GAP_MS)
+    const next = await capture(cdp)
+    if (next.bytes.equals(previous.bytes)) return { ...next, stable: true }
+    previous = next
+  }
+  return { ...previous, stable: false }
+}
+
+/**
+ * 每个镜头起一个全新的浏览器实例：同一实例里连拍会带着上一镜头的合成器与栅格缓存，
+ * 同一份构建两次跑基线时卡片区域的文字抗锯齿会飘，sha256 就对不上。
+ */
+async function launchBrowser() {
+  const debugPort = await findFreePort()
+  const profileDir = await mkdtemp(join(tmpdir(), 'flux-baseline-'))
+  const edge = spawn(
+    findEdge(),
+    [
+      '--headless=new',
+      '--disable-gpu',
+      '--hide-scrollbars',
+      '--no-first-run',
+      '--no-default-browser-check',
+      '--disable-extensions',
+      '--force-device-scale-factor=1',
+      /* 带 transform/opacity 动画的卡片会进合成层，合成层上 Chrome 退回灰度抗锯齿；
+         同一份构建两次跑时卡片文字会在 LCD 与灰度之间摇摆，sha256 就对不上。统一关掉 LCD 文本。 */
+      '--disable-lcd-text',
+      '--remote-allow-origins=*',
+      `--remote-debugging-port=${debugPort}`,
+      `--user-data-dir=${profileDir}`,
+      'about:blank',
+    ],
+    { stdio: 'ignore', windowsHide: true },
+  )
+  const close = async () => {
+    edge.kill()
+    await rm(profileDir, { recursive: true, force: true }).catch(() => {})
+  }
+
+  try {
+    let target = null
+    const deadline = Date.now() + 30000
+    while (!target && Date.now() < deadline) {
+      try {
+        const response = await fetch(`http://127.0.0.1:${debugPort}/json/list`)
+        const list = await response.json()
+        target = list.find((entry) => entry.type === 'page') ?? null
+      } catch {
+        /* 浏览器还没起来，继续轮询 */
+      }
+      if (!target) await sleep(200)
+    }
+    if (!target) throw new Error('拿不到 Edge 页面目标')
+    const cdp = await connectCdp(target.webSocketDebuggerUrl)
+    return {
+      cdp,
+      close: async () => {
+        cdp.close()
+        await close()
+      },
+    }
+  } catch (error) {
+    await close()
+    throw error
+  }
+}
+
 async function main() {
   await mkdir(OUT_DIR, { recursive: true })
 
@@ -228,107 +339,70 @@ async function main() {
     await waitForHttp(baseUrl, 30000)
   }
 
-  const debugPort = await findFreePort()
-  const profileDir = await mkdtemp(join(tmpdir(), 'flux-baseline-'))
-  const edge = spawn(
-    findEdge(),
-    [
-      '--headless=new',
-      '--disable-gpu',
-      '--hide-scrollbars',
-      '--no-first-run',
-      '--no-default-browser-check',
-      '--disable-extensions',
-      '--force-device-scale-factor=1',
-      '--remote-allow-origins=*',
-      `--remote-debugging-port=${debugPort}`,
-      `--user-data-dir=${profileDir}`,
-      'about:blank',
-    ],
-    { stdio: 'ignore', windowsHide: true },
-  )
-
-  const inflight = new Set()
-  const pageErrors = []
-  let cdp = null
   const results = []
 
   try {
-    let target = null
-    const deadline = Date.now() + 30000
-    while (!target && Date.now() < deadline) {
-      try {
-        const response = await fetch(`http://127.0.0.1:${debugPort}/json/list`)
-        const list = await response.json()
-        target = list.find((entry) => entry.type === 'page') ?? null
-      } catch {
-        /* 浏览器还没起来，继续轮询 */
-      }
-      if (!target) await sleep(200)
-    }
-    if (!target) throw new Error('拿不到 Edge 页面目标')
-
-    cdp = await connectCdp(target.webSocketDebuggerUrl)
-    await cdp.send('Page.enable')
-    await cdp.send('Network.enable')
-    await cdp.send('Runtime.enable')
-    cdp.on('Network.requestWillBeSent', ({ requestId }) => inflight.add(requestId))
-    cdp.on('Network.loadingFinished', ({ requestId }) => inflight.delete(requestId))
-    cdp.on('Network.loadingFailed', ({ requestId }) => inflight.delete(requestId))
-    cdp.on('Runtime.exceptionThrown', ({ exceptionDetails }) => {
-      pageErrors.push(exceptionDetails.exception?.description ?? exceptionDetails.text)
-    })
-
-    let seedId = null
     for (const shot of SHOTS) {
-      if (seedId) await cdp.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: seedId })
-      const { identifier } = await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
-        source: seedSource(shot),
-      })
-      seedId = identifier
+      const browser = await launchBrowser()
+      const { cdp } = browser
+      const inflight = new Set()
+      const pageErrors = []
 
-      const viewport = shot.viewport ?? DEFAULT_VIEWPORT
-      const mode = shot.mode ?? 'light'
-      await cdp.send('Emulation.setDeviceMetricsOverride', {
-        width: viewport.width,
-        height: viewport.height,
-        deviceScaleFactor: 1,
-        mobile: false,
-      })
-      await cdp.send('Emulation.setEmulatedMedia', {
-        features: [
-          { name: 'prefers-reduced-motion', value: 'reduce' },
-          { name: 'prefers-color-scheme', value: mode },
-        ],
-      })
+      try {
+        await cdp.send('Page.enable')
+        await cdp.send('Network.enable')
+        await cdp.send('Runtime.enable')
+        cdp.on('Network.requestWillBeSent', ({ requestId }) => inflight.add(requestId))
+        cdp.on('Network.loadingFinished', ({ requestId }) => inflight.delete(requestId))
+        cdp.on('Network.loadingFailed', ({ requestId }) => inflight.delete(requestId))
+        cdp.on('Runtime.exceptionThrown', ({ exceptionDetails }) => {
+          pageErrors.push(exceptionDetails.exception?.description ?? exceptionDetails.text)
+        })
+        await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: seedSource(shot) })
 
-      pageErrors.length = 0
-      inflight.clear()
-      await navigate(cdp, 'about:blank')
-      inflight.clear()
-      await navigate(cdp, `${baseUrl}/${shot.hash}`)
-      await settle(cdp, inflight)
+        const viewport = shot.viewport ?? DEFAULT_VIEWPORT
+        const mode = shot.mode ?? 'light'
+        await cdp.send('Emulation.setDeviceMetricsOverride', {
+          width: viewport.width,
+          height: viewport.height,
+          deviceScaleFactor: 1,
+          mobile: false,
+        })
+        await cdp.send('Emulation.setEmulatedMedia', {
+          features: [
+            { name: 'prefers-reduced-motion', value: 'reduce' },
+            { name: 'prefers-color-scheme', value: mode },
+          ],
+        })
 
-      const { bytes, width, height } = await capture(cdp)
-      const file = `${shot.name}.png`
-      await writeFile(join(OUT_DIR, file), bytes)
-      const sha256 = createHash('sha256').update(bytes).digest('hex')
-      const webgl = await evaluate(cdp, `!!document.createElement('canvas').getContext('webgl')`)
-      results.push({
-        name: shot.name,
-        file,
-        url: `/${shot.hash}`,
-        mode,
-        viewport,
-        content: { width, height },
-        bytes: bytes.length,
-        sha256,
-        webgl,
-        pageErrors: [...pageErrors],
-      })
-      console.log(
-        `${shot.name.padEnd(18)} ${String(bytes.length).padStart(8)} B  ${width}x${height}  ${sha256.slice(0, 16)}  webgl=${webgl}  errors=${pageErrors.length}`,
-      )
+        await navigate(cdp, `${baseUrl}/${shot.hash}`)
+        await settle(cdp, inflight)
+        await sleep(HOLD_AFTER_SETTLE_MS)
+
+        const { bytes, width, height, stable } = await captureStable(cdp)
+        const file = `${shot.name}.png`
+        await writeFile(join(OUT_DIR, file), bytes)
+        const sha256 = createHash('sha256').update(bytes).digest('hex')
+        const webgl = await evaluate(cdp, `!!document.createElement('canvas').getContext('webgl')`)
+        results.push({
+          name: shot.name,
+          file,
+          url: `/${shot.hash}`,
+          mode,
+          viewport,
+          content: { width, height },
+          bytes: bytes.length,
+          sha256,
+          stable,
+          webgl,
+          pageErrors: [...pageErrors],
+        })
+        console.log(
+          `${shot.name.padEnd(18)} ${String(bytes.length).padStart(8)} B  ${width}x${height}  ${sha256.slice(0, 16)}  webgl=${webgl}  stable=${stable}  errors=${pageErrors.length}`,
+        )
+      } finally {
+        await browser.close()
+      }
     }
 
     await writeFile(
@@ -337,10 +411,7 @@ async function main() {
     )
     console.log(`\nmanifest: ${join(OUT_DIR, 'manifest.json')}`)
   } finally {
-    cdp?.close()
-    edge.kill()
     preview?.kill()
-    await rm(profileDir, { recursive: true, force: true }).catch(() => {})
   }
 }
 

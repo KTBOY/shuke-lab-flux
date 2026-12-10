@@ -149,17 +149,21 @@
 
 现行清单（2026-12-05 实测，来源 `grep '@keyframes|animation:|infinite|requestAnimationFrame' src`）：
 
-| 页面            | 表演级（占预算）                                          | 状态过渡 / 入场（不占）                                                        | 常驻循环                                                          |
-| --------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------- |
-| `/` FLUX 实验室 | WebGL 六胶囊流动（`useFluidField`，rAF 只在有可见帧时跑） | `rise-in` 外壳与标题入场                                                       | 六胶囊常驻，筛选只切 `visible`                                    |
-| `/dashboard`    | `card-pop` 整屏错峰弹簧入场、`useCountUp` 数字滚动 ×7     | `rise-in`、`wipe-in` 进度条擦入 0.6s、`fade-in` 日程 0.22 / 0.3s、口径面板开合 | 计时环 `ticks-spin` + `ring-breathe`，默认 `paused`，开始计时才跑 |
-| `/permissions`  | `star-pop` 星点弹射入场、`animateAlong` rAF 轨迹光点      | `detail-in` 详情面板 0.38s、`rise-in`                                          | 无                                                                |
-| `/users`        | 无                                                        | `user-dialog-fade` / `user-dialog-in` 对话框开合、`rise-in`                    | 无                                                                |
-| `/login`、404   | 无                                                        | `rise-in`                                                                      | 无                                                                |
+| 页面                   | 表演级（占预算）                                                                   | 状态过渡 / 入场（不占）                                                        | 常驻循环                                                          |
+| ---------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------- |
+| `/` FLUX 实验室        | WebGL 六胶囊流动（`useFluidField`，rAF 只在有可见帧时跑）                          | `rise-in` 外壳与标题入场                                                       | 六胶囊常驻，筛选只切 `visible`                                    |
+| `/dashboard`           | `card-pop` 整屏错峰弹簧入场、`useCountUp` 数字滚动 ×7                              | `rise-in`、`wipe-in` 进度条擦入 0.6s、`fade-in` 日程 0.22 / 0.3s、口径面板开合 | 计时环 `ticks-spin` + `ring-breathe`，默认 `paused`，开始计时才跑 |
+| `/permissions`         | `star-pop` 星点弹射入场、`animateAlong` rAF 轨迹光点                               | `detail-in` 详情面板 0.38s、`rise-in`                                          | 无                                                                |
+| `/users`               | 无                                                                                 | `user-dialog-fade` / `user-dialog-in` 对话框开合、`rise-in`                    | 无                                                                |
+| `/login`               | 提交按钮收圆 → 节点连线 → 对勾（一套编排记 1 项）                                  | `rise-in`、左栏状态卡、验证码换新、错误提示                                    | 刻度时钟读设备时间（JS 每秒一格，页面隐藏即停）                   |
+| `/dashboard/workbench` | 六卡错峰归位 + 主数字滚动（入场，2 项）；主数字滚动 + 折线 morph（周期切换，2 项） | 成功率表盘 320ms 一次性填充、明细抽屉开合、刷新按钮文案切换                    | 无                                                                |
+| 404                    | 无                                                                                 | `rise-in`                                                                      | 无                                                                |
 
 预算核对：`/dashboard` 默认 2 项（`card-pop` + 数字滚动），正好卡在上限；计时环按「读数语义反馈 + 默认暂停」登记为常驻循环、不占预算，这是分类默认值，见 D11。
 
-降级方式（清单内各项共用同一条，故不逐项登记）：CSS 动效由 `src/styles/base.css` 末尾的 `prefers-reduced-motion` 全局块把 duration / delay 归零、iteration-count 置 1；三处 JS 动效各自显式降级——`useCountUp` 直接 `settle()` 写终值、`PermissionStarMap` 不逐段播放而把整条链路一次点亮落位、`useFluidField` 用 `motionAllowed` 停掉 rAF（`useFluidField.spec.ts` 有 `reducedMotion` 用例）。
+工作台（2026-12-11 随 `docs/superpowers/plans/2026-12-10-login-workbench.md` 第一阶段追加登记）：入场与周期切换是两套互斥的编排——入场途中切周期时卡片先直接落终态、再播周期动效，所以任一时刻同屏仍是 2 项；登录页的按钮收圆、节点连线与对勾是同一段提交反馈，只记 1 项；本阶段不做热力图，成功率表盘按「单元素一次性 ≤400ms 填充」记为状态过渡、不占预算。
+
+降级方式（清单内各项共用同一条，故不逐项登记）：CSS 动效由 `src/styles/base.css` 末尾的 `prefers-reduced-motion` 全局块把 duration / delay 归零、iteration-count 置 1；三处 JS 动效各自显式降级——`useCountUp` 直接 `settle()` 写终值、`PermissionStarMap` 不逐段播放而把整条链路一次点亮落位、`useFluidField` 用 `motionAllowed` 停掉 rAF（`useFluidField.spec.ts` 有 `reducedMotion` 用例）。第一阶段新增的三处同样显式降级：`RollingNumber` 减动效下不拆两帧、数字直接落终值（位间滚动是 CSS transition，由全局块归零），`PulseLineChart` 的 `morphTo` 命中 `isReducedMotion()` 就一步到位，`LoginView` 跳过收圆与连线直接进确认态。
 
 边界：另一会话的 `2026-11-18-studio-workbench-motion.md` 会在 `#/dashboard` 下新增独立视图「Studio 工作台」，自带里程表数字、弹射入场、曲线 morph、刻度环扫入、热力图波浪。按「同屏同时可见」计，切到该视图时仪表盘视图已隐藏，两者不叠加；该计划交付后需在本文档补登记，本阶段不动它的文件。
 

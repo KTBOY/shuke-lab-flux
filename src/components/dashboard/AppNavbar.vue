@@ -11,7 +11,18 @@
         <li v-for="item in visibleNavItems" :key="item">
           <!-- 真跳转的项渲染成链接（才有中键/新窗口能力），高亮由当前路由决定 -->
           <RouterLink
-            v-if="item === COLOR_LAB_NAV_LABEL"
+            v-if="item === WORKBENCH_NAV_LABEL"
+            class="nav__item"
+            :class="{ 'is-active': item === activeLabel }"
+            :aria-current="item === activeLabel ? 'page' : undefined"
+            :data-label="item"
+            :to="{ name: ROUTE_NAME.workbench }"
+          >
+            {{ item }}
+          </RouterLink>
+
+          <RouterLink
+            v-else-if="item === COLOR_LAB_NAV_LABEL"
             class="nav__item"
             :class="{ 'is-active': item === activeLabel }"
             :aria-current="item === activeLabel ? 'page' : undefined"
@@ -190,6 +201,7 @@ import {
   PERMISSIONS_NAV_LABEL,
   SETTING_LABEL,
   USERS_NAV_LABEL,
+  WORKBENCH_NAV_LABEL,
 } from '@/data/dashboard'
 import { ROUTE_NAME } from '@/router'
 
@@ -224,11 +236,12 @@ const visibleNavItems = computed(() =>
   NAV_ITEMS.filter((item) => !HIDDEN_ENTRY_LABELS.includes(item)),
 )
 
-/** 实验室两项（Vue 版与旧版单文件）共用一个入口，用户管理与星图各自成项，高亮跟着路由走；其余是模板里的占位菜单 */
+/** 实验室两项（Vue 版与旧版单文件）共用一个入口，工作台、用户管理与星图各自成项，高亮跟着路由走；其余是模板里的占位菜单 */
 const activeLabel = computed(() => {
   if (route.name === ROUTE_NAME.colorLab || route.name === ROUTE_NAME.colorLabLegacy) {
     return COLOR_LAB_NAV_LABEL
   }
+  if (route.name === ROUTE_NAME.workbench) return WORKBENCH_NAV_LABEL
   if (route.name === ROUTE_NAME.permissions) return PERMISSIONS_NAV_LABEL
   if (route.name === ROUTE_NAME.users) return USERS_NAV_LABEL
   return activeNav.value

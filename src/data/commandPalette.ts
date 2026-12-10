@@ -5,6 +5,7 @@
  *               全部纯函数、无副作用，组件只负责渲染与执行；问答只读 permissions.ts
  *               的映射与派生，数据里没有的权限一律答不出，不猜不编。
  */
+import { CONTENT_DASHBOARD_NAV_LABEL, WORKBENCH_NAV_LABEL } from '@/data/dashboard'
 import { FLUX_THEMES } from '@/data/fluxThemes'
 import type { IconName } from '@/data/icons'
 import {
@@ -93,12 +94,21 @@ export const COMMAND_PALETTE_UI = {
 
 const PAGE_ITEMS: CommandItem[] = [
   {
+    id: 'page:workbench',
+    kind: 'page',
+    label: WORKBENCH_NAV_LABEL,
+    hint: '登录后的默认落点：登录脉搏与五张侧卡',
+    icon: 'briefcase',
+    keywords: '工作台 登录 脉搏 登录日志 workbench login',
+    routeName: 'workbench',
+  },
+  {
     id: 'page:dashboard',
     kind: 'page',
-    label: '仪表盘',
-    hint: '工作台指标与卡片总览',
+    label: CONTENT_DASHBOARD_NAV_LABEL,
+    hint: '内容与运营指标总览',
     icon: 'briefcase',
-    keywords: '仪表盘 工作台 首页 dashboard workbench',
+    keywords: '内容仪表盘 仪表盘 内容 运营 首页 dashboard content',
     routeName: 'dashboard',
   },
   {

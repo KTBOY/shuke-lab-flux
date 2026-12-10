@@ -4,14 +4,14 @@
 -->
 <template>
   <div class="stage">
-    <main class="shell">
-      <AppNavbar />
+    <main class="shell" :class="{ 'shell--bare': isWorkbench }">
+      <AppNavbar v-if="!isWorkbench" />
 
       <div class="shell__body">
         <RouterView />
       </div>
 
-      <footer class="foot">
+      <footer v-if="!isWorkbench" class="foot">
         <div class="foot__stack">
           <ul class="chips">
             <li v-for="tech in TECH_STACK" :key="tech" class="chips__item">{{ tech }}</li>
@@ -42,11 +42,19 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
+import { useRoute } from 'vue-router'
 import CommandPalette from '@/components/command/CommandPalette.vue'
 import AppNavbar from '@/components/dashboard/AppNavbar.vue'
 import { AUTHOR, STACK_NOTE, TECH_STACK } from '@/data/dashboard'
+import { ROUTE_NAME } from '@/router'
 
 defineOptions({ name: 'App-Shell' })
+
+const route = useRoute()
+
+/** 工作台自带全高侧栏与顶栏：外壳收起导航与页脚，只留路由出口与全站唯一的命令面板 */
+const isWorkbench = computed(() => route.name === ROUTE_NAME.workbench)
 </script>
 
 <style scoped>
@@ -77,6 +85,15 @@ defineOptions({ name: 'App-Shell' })
   /* 内容不足一屏时把视口余量吃在这里，页脚才不会悬在中间 */
   flex: 1 0 auto;
   padding: 0 clamp(4px, 1.2cqi, 12px);
+}
+
+/* 工作台自己就是全高两栏：外壳让出全部内边距，也不再给路由出口加入场位移 */
+.shell--bare {
+  padding: 0;
+}
+
+.shell--bare .shell__body {
+  padding: 0;
 }
 
 .foot {
@@ -158,5 +175,10 @@ defineOptions({ name: 'App-Shell' })
 
 .shell > :nth-child(3) {
   animation-delay: 0.46s;
+}
+
+/* 工作台的入场由它自己的卡片错峰负责，外壳这层只保留路由出口 */
+.shell--bare > * {
+  animation: none;
 }
 </style>

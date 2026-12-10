@@ -1,7 +1,8 @@
 /**
  * @Author: zlc
- * @Description: 路由表 —— 外壳常驻，六个页面（FLUX Vue 版 / 仪表盘 / 用户管理 / 权限星图 / FLUX 旧版单文件 / 404）挂在其下；
- *               登录页是外壳之外的独立顶层页。管理区三页带 meta.requiresAuth，守卫判定收口在 useAuth 的 guardVerdict
+ * @Description: 路由表 —— 外壳常驻，七个页面（FLUX Vue 版 / 内容仪表盘 / 登录工作台 / 用户管理 / 权限星图 /
+ *               FLUX 旧版单文件 / 404）挂在其下；登录页是外壳之外的独立顶层页。
+ *               管理区四页带 meta.requiresAuth，守卫判定收口在 useAuth 的 guardVerdict
  */
 import { createRouter, createWebHashHistory } from 'vue-router'
 import type { RouteRecordRaw } from 'vue-router'
@@ -12,6 +13,7 @@ import { guardVerdict, useAuth } from '@/composables/useAuth'
 /** 路由名收口在此，组件只引用常量，不散写字面量路径 */
 export const ROUTE_NAME = {
   dashboard: 'dashboard',
+  workbench: 'workbench',
   users: 'users',
   permissions: 'permissions',
   colorLab: 'color-lab',
@@ -43,6 +45,14 @@ const routes: RouteRecordRaw[] = [
         meta: { requiresAuth: true },
         // 仪表盘与它的九块卡片只在点进去时才要下载
         component: () => import('@/views/DashboardView.vue'),
+      },
+      {
+        // 登录后的默认落点：与内容仪表盘并列的独立页面，路由名与路径都带 workbench
+        path: 'dashboard/workbench',
+        name: ROUTE_NAME.workbench,
+        meta: { requiresAuth: true },
+        // 工作台外壳、六张卡片与明细对话框只在点进去时才要下载
+        component: () => import('@/views/WorkbenchView.vue'),
       },
       {
         path: 'users',
@@ -89,7 +99,7 @@ export const router = createRouter({
 
 /*
  * 登录守卫：决策表在 useAuth.guardVerdict（纯函数、有单测），这里只做三件执行动作——
- * 未登录进管理区 → 登录页并带 redirect（登录后原样回跳）；已登录进登录页 → 仪表盘；其余放行。
+ * 未登录进管理区 → 登录页并带 redirect（登录后原样回跳）；已登录进登录页 → 工作台；其余放行。
  * 实验室（含旧版）与 404 没有 requiresAuth，访客直达，不挡演示流量。
  */
 router.beforeEach((to) => {
@@ -102,6 +112,6 @@ router.beforeEach((to) => {
   if (verdict === 'to-login') {
     return { name: ROUTE_NAME.login, query: { redirect: to.fullPath } }
   }
-  if (verdict === 'to-dashboard') return { name: ROUTE_NAME.dashboard }
+  if (verdict === 'to-workbench') return { name: ROUTE_NAME.workbench }
   return true
 })

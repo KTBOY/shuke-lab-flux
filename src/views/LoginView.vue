@@ -1,22 +1,12 @@
 <!--
  * @Author: zlc
- * @Description: 登录页 —— 独立顶层页（不套外壳）：左侧深色面板放 FLUX 胶囊与口号，右侧表单选演示身份进入管理区。
-               演示模式不装真鉴权（任意非空密码），口径在表单上方明示；登录按钮会收成圆并画出对勾再跳转。
+ * @Description: 登录页 —— 独立顶层页（不套外壳）：左栏是 LoginVisual 的深墨网格与时钟，右侧表单选演示身份进入管理区。
+ *               演示模式不装真鉴权（任意非空密码），口径在表单上方明示；提交后按钮收成光球、左栏节点连线、
+ *               对勾描出，再统一提交会话并回跳。阶段只有一个状态（data-phase），动画全在 CSS。
 -->
 <template>
-  <div class="login">
-    <section class="login__visual">
-      <span class="login__brand">{{ BRAND }}</span>
-
-      <div v-if="heroTheme" class="login__capsule">
-        <FluxCapsule :theme="heroTheme" :seed="1" :visible="true" :running="true" />
-      </div>
-
-      <div class="login__visual-foot">
-        <p class="login__slogan">{{ LOGIN_UI.slogan }}</p>
-        <p class="login__visual-note">{{ LOGIN_UI.visualNote }}</p>
-      </div>
-    </section>
+  <div class="login" :data-phase="phase">
+    <LoginVisual class="login__visual" :phase="phase" />
 
     <section class="login__form-side">
       <form class="login__form" novalidate @submit.prevent="onSubmit">
@@ -80,18 +70,63 @@
           </p>
         </div>
 
+        <div class="login__field">
+          <label class="label" for="login-captcha">{{ form.captchaLabel }}</label>
+          <div class="login__captcha">
+            <input
+              id="login-captcha"
+              ref="captchaRef"
+              v-model="captcha"
+              type="text"
+              class="login__input"
+              :placeholder="form.captchaPlaceholder"
+              autocomplete="off"
+              :disabled="phase !== 'idle'"
+              :aria-invalid="Boolean(captchaError)"
+              :aria-describedby="captchaError ? 'login-captcha-error' : undefined"
+              @input="captchaError = ''"
+            />
+            <span class="login__challenge tnum" aria-live="polite">{{ challenge }}</span>
+            <button
+              type="button"
+              class="login__captcha-refresh"
+              :aria-label="form.captchaRefreshAriaLabel"
+              :disabled="phase !== 'idle'"
+              @click="refreshCaptcha"
+            >
+              {{ form.captchaRefresh }}
+            </button>
+          </div>
+          <p v-if="captchaError" id="login-captcha-error" class="login__error" role="alert">
+            {{ captchaError }}
+          </p>
+        </div>
+
+        <label class="login__remember">
+          <input v-model="remember" type="checkbox" :disabled="phase !== 'idle'" />
+          <span>{{ form.rememberLabel }}</span>
+        </label>
+        <p class="login__remember-hint">{{ form.rememberHint }}</p>
+
         <button
           type="submit"
           class="login__submit"
-          :class="{ 'is-busy': phase === 'busy', 'is-check': phase === 'check' }"
           :disabled="phase !== 'idle'"
           :aria-busy="phase !== 'idle'"
         >
-          <span class="login__submit-label">{{ submitLabel }}</span>
-          <svg class="login__check" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M5.5 12.8 10.2 17.5 18.5 7" />
+          <span class="login__submit-label">{{ LOGIN_UI.submit }}</span>
+          <span class="login__orb" aria-hidden="true"></span>
+          <svg
+            class="login__check"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+            @animationend="onCheckEnd"
+          >
+            <path class="login__check-path" d="M5.5 12.8 10.2 17.5 18.5 7" />
           </svg>
         </button>
+
+        <p class="login__status" role="status" aria-live="polite">{{ statusText }}</p>
 
         <button
           type="button"
@@ -112,101 +147,204 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onScopeDispose, ref } from 'vue'
+import { computed, onScopeDispose, ref, shallowRef } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import FluxCapsule from '@/components/flux/FluxCapsule.vue'
+import LoginVisual from '@/components/login/LoginVisual.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
-import { DEMO_LOGIN_USER_ID, resolvePostLoginTarget, useAuth } from '@/composables/useAuth'
-import { BRAND, LOGIN_UI } from '@/data/dashboard'
-import { FLUX_THEMES } from '@/data/fluxThemes'
+import {
+  DEMO_LOGIN_USER_ID,
+  POST_LOGIN_FALLBACK,
+  resolvePostLoginTarget,
+  useAuth,
+} from '@/composables/useAuth'
+import { LOGIN_UI } from '@/data/dashboard'
+import { LOGIN_FORM_UI, createCaptcha, isCaptchaMatch } from '@/data/login'
+import type { LoginPhase } from '@/data/login'
 import { PERMISSION_USERS, USER_BY_ID, rolesOfUser } from '@/data/permissions'
 import { ROUTE_NAME } from '@/router'
 
 defineOptions({ name: 'Login-View' })
 
-/** 登录动效三段：闲置 → 收圆 → 画对勾，随后跳转；状态只驱动类开关，动画全在 CSS */
-type LoginPhase = 'idle' | 'busy' | 'check'
+/** 三段表演的时长（毫秒）：收圆 → 节点连线 → 对勾；与 CSS 里的 --dur-* 同口径 */
+const MORPH_MS = 360
+const CONNECT_MS = 300
+const CONFIRM_MS = 340
 
 const route = useRoute()
 const router = useRouter()
-const { loginAs } = useAuth()
-
-/** 左侧视觉用第一套主题（ORIGINAL）：与实验室首屏同一颗胶囊，品牌口径一致 */
-const heroTheme = FLUX_THEMES.find((theme) => theme.id === 'original')
+const { loginAs, logout } = useAuth()
+const form = LOGIN_FORM_UI
 
 const selectedUserId = ref('')
 const password = ref('')
+const captcha = ref('')
+const challenge = ref(createCaptcha())
+const remember = ref(true)
 const userError = ref('')
 const passwordError = ref('')
+const captchaError = ref('')
+const statusError = ref('')
 const phase = ref<LoginPhase>('idle')
-/** 减动效时不走变形序列，按钮改显「登录中…」并立即跳转 */
-const reducedJump = ref(false)
+
+/** 本次提交的目标身份与记忆选项：动画期间只记不提交，导航前统一落会话 */
+interface PendingSubmit {
+  userId: string
+  remember: boolean
+}
+
+const pending = shallowRef<PendingSubmit | null>(null)
 
 const userSelectRef = ref<HTMLSelectElement | null>(null)
 const passwordRef = ref<HTMLInputElement | null>(null)
+const captchaRef = ref<HTMLInputElement | null>(null)
 
 const selectedUser = computed(() => USER_BY_ID.get(selectedUserId.value) ?? null)
 
-const submitLabel = computed(() =>
-  reducedJump.value && phase.value !== 'idle' ? LOGIN_UI.submitting : LOGIN_UI.submit,
-)
+const statusText = computed(() => {
+  if (statusError.value) return statusError.value
+  if (phase.value === 'idle') return ''
+  return phase.value === 'confirmed' || phase.value === 'navigating'
+    ? form.succeeded
+    : form.submitting
+})
 
-/* 跳转前的两个定时器（收圆时长、对勾停留）必须随组件销毁摘掉，避免离开页面后还往回跳 */
+/* 阶段推进的定时器必须随组件销毁摘掉：离开页面后既不该再提交，也不该再往回跳 */
 const timers: number[] = []
+let navigating = false
+let disposed = false
 
 function later(fn: () => void, ms: number): void {
   timers.push(window.setTimeout(fn, ms))
 }
 
-onScopeDispose(() => {
+function clearTimers(): void {
   timers.forEach((id) => window.clearTimeout(id))
   timers.length = 0
+}
+
+onScopeDispose(() => {
+  disposed = true
+  clearTimers()
+  /* 动画期间离开：这次尚未完成的提交直接丢弃 */
+  pending.value = null
 })
 
 function prefersReducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
-function goNext(): void {
-  void router.replace(resolvePostLoginTarget(route.query.redirect))
+function target(): string {
+  return resolvePostLoginTarget(route.query.redirect)
 }
 
-/** 登录的统一出口：先落状态，再走动效序列（减动效直接跳），最后回跳 redirect 或仪表盘 */
-function startLogin(userId: string): void {
-  if (phase.value !== 'idle') return
-  if (!loginAs(userId)) return
+/** 默认落点是工作台：动效期间先把它的 chunk 拉下来，切页时不再空等 */
+function preload(path: string): void {
+  if (!path.startsWith(POST_LOGIN_FALLBACK)) return
+  void import('@/views/WorkbenchView.vue')
+}
 
-  if (prefersReducedMotion()) {
-    reducedJump.value = true
-    phase.value = 'busy'
-    goNext()
+function refreshCaptcha(): void {
+  challenge.value = createCaptcha()
+  captcha.value = ''
+  captchaError.value = ''
+}
+
+function rollback(): void {
+  logout()
+  pending.value = null
+  navigating = false
+  phase.value = 'idle'
+  statusError.value = form.navigateFailed
+}
+
+/** 对勾画完（或兜底定时器到点）才提交会话并回跳；重复触发只生效一次 */
+async function commitAndNavigate(): Promise<void> {
+  const submit = pending.value
+  if (!submit || navigating || disposed) return
+  navigating = true
+  clearTimers()
+  phase.value = 'navigating'
+
+  if (!loginAs(submit.userId, { remember: submit.remember })) {
+    rollback()
     return
   }
 
-  phase.value = 'busy'
-  later(() => {
-    phase.value = 'check'
-  }, 400)
-  later(goNext, 1020)
+  try {
+    const failure = await router.replace(target())
+    if (disposed) return
+    /* 路由没确认、页面还停在登录页：清掉这次提交的会话，表单解锁可重试 */
+    if (failure || router.currentRoute.value.name === ROUTE_NAME.login) rollback()
+  } catch {
+    if (!disposed) rollback()
+  }
+}
+
+function onCheckEnd(event: AnimationEvent): void {
+  if (!(event.target instanceof Element)) return
+  if (!event.target.classList.contains('login__check-path')) return
+  if (phase.value === 'confirmed') void commitAndNavigate()
+}
+
+/** 登录的统一出口：记下提交，按阶段推进（减动效直接落终态），最后回跳 redirect 或工作台 */
+function startLogin(userId: string, rememberOption: boolean): void {
+  if (phase.value !== 'idle') return
+  pending.value = { userId, remember: rememberOption }
+  statusError.value = ''
+  preload(target())
+
+  if (prefersReducedMotion()) {
+    phase.value = 'confirmed'
+    void commitAndNavigate()
+    return
+  }
+
+  phase.value = 'morphing'
+  later(() => (phase.value = 'connecting'), MORPH_MS)
+  later(() => (phase.value = 'confirmed'), MORPH_MS + CONNECT_MS)
+  later(() => void commitAndNavigate(), MORPH_MS + CONNECT_MS + CONFIRM_MS)
 }
 
 function onSubmit(): void {
+  if (phase.value !== 'idle') return
+
+  const filled = captcha.value.trim() !== ''
+  const matched = filled && isCaptchaMatch(challenge.value, captcha.value)
   userError.value = selectedUserId.value ? '' : LOGIN_UI.userRequired
   passwordError.value = password.value.trim() === '' ? LOGIN_UI.passwordRequired : ''
-  if (userError.value || passwordError.value) {
-    if (userError.value) userSelectRef.value?.focus()
-    else passwordRef.value?.focus()
+
+  /* 按账号 → 密码 → 验证码的顺序定位第一个错误字段 */
+  if (userError.value) {
+    userSelectRef.value?.focus()
     return
   }
-  startLogin(selectedUserId.value)
+  if (passwordError.value) {
+    passwordRef.value?.focus()
+    return
+  }
+  if (!filled) {
+    captchaError.value = form.captchaRequired
+    captchaRef.value?.focus()
+    return
+  }
+  if (!matched) {
+    /* 错码后换一张：旧挑战作废，输入清空，提示写在换图之后 */
+    refreshCaptcha()
+    captchaError.value = form.captchaMismatch
+    captchaRef.value?.focus()
+    return
+  }
+
+  startLogin(selectedUserId.value, remember.value)
 }
 
-/** 一键体验：默认演示用户直接进，不校验密码，动效与正式登录共用同一条序列 */
+/** 一键体验：默认演示用户直接进，不校验密码与验证码，动效与正式登录共用同一条序列 */
 function onQuickEntry(): void {
   selectedUserId.value = DEMO_LOGIN_USER_ID
   userError.value = ''
   passwordError.value = ''
-  startLogin(DEMO_LOGIN_USER_ID)
+  captchaError.value = ''
+  startLogin(DEMO_LOGIN_USER_ID, remember.value)
 }
 </script>
 
@@ -214,62 +352,13 @@ function onQuickEntry(): void {
 .login {
   --ease-out: cubic-bezier(0.2, 0.7, 0.3, 1);
   --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
-  --dur-shrink: 0.38s;
+  --dur-morph: 0.36s;
+  --dur-check: 0.32s;
   display: grid;
   grid-template-columns: 1.05fr 1fr;
   min-height: 100vh;
   min-height: 100dvh;
   background: var(--c-canvas);
-}
-
-/* —— 左侧视觉：深墨面在两种模式下都自洽（--c-dark 体系不随 data-theme 变） —— */
-.login__visual {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 28px;
-  padding: clamp(22px, 4vw, 46px);
-  border-right: 1px solid var(--c-hairline-dark);
-  background: var(--c-dark);
-  color: var(--c-on-dark);
-  animation: rise-in 0.5s var(--ease-out) backwards;
-}
-
-.login__brand {
-  align-self: flex-start;
-  padding: 8px 20px;
-  border: 1px solid var(--c-hairline-dark);
-  border-radius: var(--r-pill);
-  background: var(--c-dark-2);
-  font-size: var(--fs-title);
-  letter-spacing: -0.01em;
-}
-
-.login__capsule {
-  width: min(460px, 100%);
-  margin-inline: auto;
-}
-
-/* 胶囊自带的标题是给浅底设计的（--c-ink 家族），压到深墨面上要翻成 on-dark 两档 */
-.login__capsule :deep(.capsule__label) {
-  color: var(--c-on-dark);
-}
-
-.login__capsule :deep(.capsule__label-cn) {
-  color: var(--c-on-dark-soft);
-}
-
-.login__slogan {
-  font-size: var(--fs-metric);
-  font-weight: 300;
-  letter-spacing: -0.02em;
-  line-height: 1.3;
-}
-
-.login__visual-note {
-  margin-top: 8px;
-  color: var(--c-on-dark-soft);
-  font-size: var(--fs-label);
 }
 
 /* —— 右侧表单面：全程令牌，深色模式下自动换深面 —— */
@@ -356,11 +445,6 @@ select.login__input {
   box-shadow: 0 0 0 3px var(--c-accent-soft);
 }
 
-.login__input:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-
 /* 错误文案口径与用户管理弹窗一致：令牌里没有红色档，用 ink + 加粗承担警示 */
 .login__error {
   color: var(--c-ink);
@@ -389,9 +473,67 @@ select.login__input {
   white-space: nowrap;
 }
 
+/* —— 验证码：输入框 + 挑战文字 + 换一张，三者同一行 —— */
+.login__captcha {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.login__captcha .login__input {
+  flex: 1;
+  min-width: 0;
+}
+
+.login__challenge {
+  flex: none;
+  padding: 0 12px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border: 1px dashed var(--c-line-dash);
+  border-radius: var(--r-card);
+  background: var(--c-surface-card);
+  font-size: var(--fs-title);
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  user-select: none;
+}
+
+.login__captcha-refresh {
+  flex: none;
+  height: 46px;
+  padding: 0 12px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-card);
+  background: var(--c-surface);
+  color: var(--c-ink-2);
+  font-size: var(--fs-mini);
+  transition: border-color 0.16s ease;
+}
+
+.login__captcha-refresh:not(:disabled):hover,
+.login__quick:not(:disabled):hover {
+  border-color: var(--c-ink-4);
+}
+
+.login__remember {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fs-body);
+}
+
+.login__remember-hint {
+  margin-top: -8px;
+  color: var(--c-ink-3);
+  font-size: var(--fs-mini);
+}
+
 /*
- * 登录按钮动效：整宽胶囊先收成 48px 圆（宽度过渡 + 弹簧曲线），文案淡出；
- * 对勾 SVG 以 dashoffset 生长画出，停留一拍后由脚本跳转。序列时长与脚本里的定时器同口径。
+ * 登录按钮动效：整宽胶囊先收成 48px 圆（宽度过渡 + 弹簧曲线），文案淡出、中心亮起光球；
+ * 轨迹与节点由阶段点亮，对勾以 dashoffset 生长画出，停留一拍后由脚本跳转。
+ * 序列时长与脚本里的定时器同口径。
  */
 .login__submit {
   position: relative;
@@ -405,7 +547,7 @@ select.login__input {
   font-size: var(--fs-body);
   font-weight: 500;
   transition:
-    width var(--dur-shrink) var(--ease-spring),
+    width var(--dur-morph) var(--ease-spring),
     background-color 0.25s ease;
 }
 
@@ -417,8 +559,13 @@ select.login__input {
   cursor: default;
 }
 
-.login__submit.is-busy,
-.login__submit.is-check {
+.login__submit:focus-visible {
+  outline: 2px solid var(--c-accent-deep);
+  outline-offset: 2px;
+}
+
+/* 非空闲阶段只有四种，写成 :not(idle) 省掉四份选择器列表 */
+.login:not([data-phase='idle']) .login__submit {
   width: 48px;
 }
 
@@ -426,9 +573,25 @@ select.login__input {
   transition: opacity 0.16s ease;
 }
 
-.login__submit.is-busy .login__submit-label,
-.login__submit.is-check .login__submit-label {
+.login:not([data-phase='idle']) .login__submit-label {
   opacity: 0;
+}
+
+.login__orb {
+  position: absolute;
+  inset: 0;
+  width: 18px;
+  height: 18px;
+  margin: auto;
+  border-radius: var(--r-pill);
+  background: var(--c-accent);
+  box-shadow: 0 0 0 6px var(--c-accent-soft);
+  opacity: 0;
+  transition: opacity 0.2s var(--ease-out);
+}
+
+.login:is([data-phase='morphing'], [data-phase='connecting']) .login__orb {
+  opacity: 1;
 }
 
 .login__check {
@@ -441,7 +604,7 @@ select.login__input {
   transition: opacity 0.12s ease;
 }
 
-.login__check path {
+.login__check-path {
   fill: none;
   stroke: var(--c-on-dark);
   stroke-width: 2.6;
@@ -452,13 +615,12 @@ select.login__input {
   stroke-dashoffset: 21;
 }
 
-.login__submit.is-check .login__check {
+.login:is([data-phase='confirmed'], [data-phase='navigating']) .login__check {
   opacity: 1;
 }
 
-.login__submit.is-check .login__check path {
-  stroke-dashoffset: 0;
-  transition: stroke-dashoffset 0.32s ease 0.04s;
+.login:is([data-phase='confirmed'], [data-phase='navigating']) .login__check-path {
+  animation: check-draw var(--dur-check) var(--ease-out) 0.04s both;
 }
 
 /*
@@ -475,8 +637,15 @@ select.login__input {
   background: var(--c-ink-2);
 }
 
-:global(:root[data-theme='dark'] .login__check path) {
+:global(:root[data-theme='dark'] .login__check-path) {
   stroke: var(--c-dark);
+}
+
+.login__status {
+  min-height: 18px;
+  color: var(--c-ink-2);
+  font-size: var(--fs-mini);
+  text-align: center;
 }
 
 .login__quick {
@@ -490,11 +659,9 @@ select.login__input {
     background-color 0.25s ease;
 }
 
-.login__quick:not(:disabled):hover {
-  border-color: var(--c-ink-4);
-}
-
-.login__quick:disabled {
+.login__quick:disabled,
+.login__input:disabled,
+.login__captcha-refresh:disabled {
   opacity: 0.6;
   cursor: default;
 }
@@ -520,30 +687,26 @@ select.login__input {
   text-decoration: underline;
 }
 
+@keyframes check-draw {
+  from {
+    stroke-dashoffset: 21;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
 @media (max-width: 900px) {
   .login {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .login__visual {
-    gap: 18px;
-    padding: 18px;
-    border-right: 0;
-    border-bottom: 1px solid var(--c-hairline-dark);
-  }
-
-  .login__capsule {
-    width: min(380px, 100%);
-  }
-
-  .login__slogan {
-    font-size: var(--fs-title);
-  }
-
+  /* 表单先上屏：窄屏用户是来登录的，左栏压到下面 */
   .login__form-side {
+    order: -1;
     place-items: start center;
-    padding: 24px 16px 36px;
+    padding: 24px 16px 20px;
   }
 }
 </style>

@@ -22,10 +22,17 @@ export const PERMISSIONS_NAV_LABEL = '权限星图'
 /** 用户管理入口标签，由原占位项「员工」落地为真页面 */
 export const USERS_NAV_LABEL = '用户管理'
 
+/** 登录工作台入口标签：登录后的默认落点，与内容仪表盘是两张不同的页面 */
+export const WORKBENCH_NAV_LABEL = '工作台'
+
+/** 内容仪表盘入口标签：工作台落地后与它并称，两边都用全称区分 */
+export const CONTENT_DASHBOARD_NAV_LABEL = '内容仪表盘'
+
 /** 还没有对应页面的菜单项，暂收起来；补上页面后拼回 NAV_ITEMS 即可 */
 export const PLACEHOLDER_NAV_ITEMS = ['招聘', '设备', '应用', '薪酬', '日历', '评价'] as const
 
 export const NAV_ITEMS = [
+  WORKBENCH_NAV_LABEL,
   '仪表盘',
   USERS_NAV_LABEL,
   PERMISSIONS_NAV_LABEL,

@@ -1,22 +1,30 @@
 /**
  * @Author: zlc
  * @Description: 演示登录状态单测 —— 契约是「身份只能来自 permissions 演示用户、登录落盘只存 id、
- *               恢复时失效记录会被清掉」，以及守卫判定与回跳消毒这两个纯函数的全矩阵。
- *               状态挂模块作用域，用例之间重置模块并清 localStorage。
+ *               记忆方式决定写哪一处存储、恢复时失效记录会被清掉」，以及守卫判定与回跳消毒这两个纯函数的全矩阵。
+ *               状态挂模块作用域，用例之间重置模块并清空两处存储。
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { PERMISSION_USERS } from '@/data/permissions'
 
 const STORAGE_KEY = 'crestio-auth-user'
+const FALLBACK = '/dashboard/workbench'
 
 async function useStore() {
   const mod = await import('@/composables/useAuth')
   return { mod, auth: mod.useAuth() }
 }
 
+/** 模拟同一标签页刷新：状态是模块作用域，重置模块后只剩存储里的记录 */
+async function reload() {
+  vi.resetModules()
+  return useStore()
+}
+
 beforeEach(() => {
   vi.resetModules()
   window.localStorage.clear()
+  window.sessionStorage.clear()
 })
 
 describe('useAuth', () => {
@@ -51,25 +59,85 @@ describe('useAuth', () => {
 
     expect(auth.isLoggedIn.value).toBe(false)
     expect(window.localStorage.getItem(STORAGE_KEY)).toBeNull()
+    expect(window.sessionStorage.getItem(STORAGE_KEY)).toBeNull()
   })
 
-  it('logout 清状态并摘掉持久化记录', async () => {
+  it('不勾选记住：只写会话存储，同一会话内刷新能恢复', async () => {
+    const { auth } = await useStore()
+    auth.loginAs('lin-xiaolu', { remember: false })
+
+    expect(window.sessionStorage.getItem(STORAGE_KEY)).toBe('lin-xiaolu')
+    expect(window.localStorage.getItem(STORAGE_KEY)).toBeNull()
+
+    const reloaded = await reload()
+    expect(reloaded.auth.restore()).toBe(true)
+    expect(reloaded.auth.currentUser.value?.name).toBe('林小鹿')
+  })
+
+  it('切换记忆方式：另一处存储里的旧身份被清掉', async () => {
     const { auth } = await useStore()
     auth.loginAs('zhou-mingyuan')
+    auth.loginAs('lin-xiaolu', { remember: false })
+
+    expect(window.localStorage.getItem(STORAGE_KEY)).toBeNull()
+    expect(window.sessionStorage.getItem(STORAGE_KEY)).toBe('lin-xiaolu')
+
+    const reloaded = await reload()
+    expect(reloaded.auth.restore()).toBe(true)
+    expect(reloaded.auth.currentUserId.value).toBe('lin-xiaolu')
+  })
+
+  it('存储写入抛错时登录照常成功，只是刷新不恢复', async () => {
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('storage disabled')
+    })
+    const { auth } = await useStore()
+
+    expect(auth.loginAs('zhou-mingyuan')).toBe(true)
+    expect(auth.isLoggedIn.value).toBe(true)
+    expect(auth.currentUser.value?.name).toBe('周明远')
+
+    setItem.mockRestore()
+  })
+
+  it('logout 清状态并摘掉两处持久化记录', async () => {
+    const { auth } = await useStore()
+    auth.loginAs('zhou-mingyuan')
+    auth.loginAs('lin-xiaolu', { remember: false })
 
     auth.logout()
 
     expect(auth.isLoggedIn.value).toBe(false)
     expect(auth.currentUser.value).toBeNull()
     expect(window.localStorage.getItem(STORAGE_KEY)).toBeNull()
+    expect(window.sessionStorage.getItem(STORAGE_KEY)).toBeNull()
   })
 
-  it('restore：有有效记录时恢复登录', async () => {
+  it('restore：有长期记录时恢复登录', async () => {
     window.localStorage.setItem(STORAGE_KEY, 'lin-xiaolu')
     const { auth } = await useStore()
 
     expect(auth.restore()).toBe(true)
     expect(auth.currentUser.value?.name).toBe('林小鹿')
+  })
+
+  it('restore：两处都有记录时优先会话记录', async () => {
+    window.localStorage.setItem(STORAGE_KEY, 'zhou-mingyuan')
+    window.sessionStorage.setItem(STORAGE_KEY, 'lin-xiaolu')
+    const { auth } = await useStore()
+
+    expect(auth.restore()).toBe(true)
+    expect(auth.currentUserId.value).toBe('lin-xiaolu')
+  })
+
+  it('restore：会话记录失效时回落长期记录，并清掉失效的那条', async () => {
+    window.localStorage.setItem(STORAGE_KEY, 'zhou-mingyuan')
+    window.sessionStorage.setItem(STORAGE_KEY, 'deleted-user')
+    const { auth } = await useStore()
+
+    expect(auth.restore()).toBe(true)
+    expect(auth.currentUserId.value).toBe('zhou-mingyuan')
+    expect(window.sessionStorage.getItem(STORAGE_KEY)).toBeNull()
   })
 
   it('restore：记录里的 id 已不存在时不恢复，并清掉失效记录', async () => {
@@ -95,6 +163,11 @@ describe('useAuth', () => {
     expect(demo?.name).toBe('周明远')
     expect(demo?.roleIds).toContain('super')
   })
+
+  it('登录后的默认落点是工作台路径', async () => {
+    const { mod } = await useStore()
+    expect(mod.POST_LOGIN_FALLBACK).toBe(FALLBACK)
+  })
 })
 
 describe('guardVerdict', () => {
@@ -119,11 +192,11 @@ describe('guardVerdict', () => {
     ).toBe('allow')
   })
 
-  it('已登录访问登录页 → 回仪表盘', async () => {
+  it('已登录访问登录页 → 回工作台', async () => {
     const { mod } = await useStore()
     expect(
       mod.guardVerdict({ requiresAuth: false, isLoginRoute: true, isAuthenticated: true }),
-    ).toBe('to-dashboard')
+    ).toBe('to-workbench')
   })
 
   it('未登录访问登录页 → 放行（不然没人能登录）', async () => {
@@ -141,18 +214,21 @@ describe('resolvePostLoginTarget', () => {
     expect(mod.resolvePostLoginTarget('/permissions')).toBe('/permissions')
   })
 
-  it('缺省、空串与非字符串一律回落仪表盘', async () => {
+  it('缺省、空串与非字符串一律回落工作台', async () => {
     const { mod } = await useStore()
-    expect(mod.resolvePostLoginTarget(undefined)).toBe('/dashboard')
-    expect(mod.resolvePostLoginTarget('')).toBe('/dashboard')
-    expect(mod.resolvePostLoginTarget(['/users'])).toBe('/dashboard')
+    expect(mod.resolvePostLoginTarget(undefined)).toBe(FALLBACK)
+    expect(mod.resolvePostLoginTarget('')).toBe(FALLBACK)
+    expect(mod.resolvePostLoginTarget(['/users'])).toBe(FALLBACK)
   })
 
   it('指回登录页与站外地址都被消毒掉，防自跳循环与开放重定向', async () => {
     const { mod } = await useStore()
-    expect(mod.resolvePostLoginTarget('/login')).toBe('/dashboard')
-    expect(mod.resolvePostLoginTarget('/login?redirect=/users')).toBe('/dashboard')
-    expect(mod.resolvePostLoginTarget('https://example.com/users')).toBe('/dashboard')
-    expect(mod.resolvePostLoginTarget('//example.com/users')).toBe('/dashboard')
+    expect(mod.resolvePostLoginTarget('/login')).toBe(FALLBACK)
+    expect(mod.resolvePostLoginTarget('/login?redirect=/users')).toBe(FALLBACK)
+    expect(mod.resolvePostLoginTarget('/login#top')).toBe(FALLBACK)
+    expect(mod.resolvePostLoginTarget('/login/')).toBe(FALLBACK)
+    expect(mod.resolvePostLoginTarget('/login/?redirect=/users')).toBe(FALLBACK)
+    expect(mod.resolvePostLoginTarget('https://example.com/users')).toBe(FALLBACK)
+    expect(mod.resolvePostLoginTarget('//example.com/users')).toBe(FALLBACK)
   })
 })
