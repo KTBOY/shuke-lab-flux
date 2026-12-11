@@ -49,6 +49,12 @@ const FREEZE_SOURCE = `(() => {
 /* 旧版单文件页 public/flux/index.html 不入基线：它无条件跑 rAF 且初相位随机，冻结文件又不能改 */
 const SHOTS = [
   { name: 'flux-home', hash: '#/', auth: false },
+  {
+    name: 'flux-home-narrow',
+    hash: '#/',
+    auth: false,
+    viewport: { width: 390, height: 844 },
+  },
   { name: 'dashboard', hash: '#/dashboard', auth: true },
   { name: 'dashboard-dark', hash: '#/dashboard', auth: true, mode: 'dark' },
   {
@@ -66,6 +72,12 @@ const SHOTS = [
     viewport: { width: 390, height: 844 },
   },
   { name: 'permissions', hash: '#/permissions', auth: true },
+  { name: 'login-logs', hash: '#/login-logs', auth: true },
+  { name: 'operation-logs', hash: '#/operation-logs', auth: true, mode: 'dark' },
+  { name: 'departments', hash: '#/departments?department=editorial', auth: true, mode: 'dark' },
+  { name: 'dictionary', hash: '#/dictionary', auth: true },
+  { name: 'menu-topology', hash: '#/menus', auth: true, mode: 'dark' },
+  { name: 'positions', hash: '#/positions', auth: true },
   { name: 'users', hash: '#/users', auth: true },
   { name: 'login', hash: '#/login', auth: false },
   { name: 'not-found', hash: '#/no-such-page', auth: false },

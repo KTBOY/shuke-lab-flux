@@ -8,7 +8,9 @@
       <AppNavbar v-if="!isWorkbench" />
 
       <div class="shell__body">
-        <RouterView />
+        <RouterView v-slot="{ Component, route: currentRoute }">
+          <component :is="Component" :key="currentRoute.name" />
+        </RouterView>
       </div>
 
       <footer v-if="!isWorkbench" class="foot">
@@ -47,14 +49,13 @@ import { useRoute } from 'vue-router'
 import CommandPalette from '@/components/command/CommandPalette.vue'
 import AppNavbar from '@/components/dashboard/AppNavbar.vue'
 import { AUTHOR, STACK_NOTE, TECH_STACK } from '@/data/dashboard'
-import { ROUTE_NAME } from '@/router'
 
 defineOptions({ name: 'App-Shell' })
 
 const route = useRoute()
 
 /** 工作台自带全高侧栏与顶栏：外壳收起导航与页脚，只留路由出口与全站唯一的命令面板 */
-const isWorkbench = computed(() => route.name === ROUTE_NAME.workbench)
+const isWorkbench = computed(() => route.meta.workbenchShell === true)
 </script>
 
 <style scoped>

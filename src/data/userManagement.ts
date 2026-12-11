@@ -1,9 +1,9 @@
 /**
  * @Author: zlc
  * @Description: 用户管理页数据与纯逻辑 —— 行数据全部从 permissions.ts 的用户与角色映射派生，
- *               搜索、排序、分页与表单校验都是无副作用函数，页面本地增删改不回写静态数据源。
+ *               搜索、排序、分页与表单校验都是无副作用函数，目录写入由 composable 负责。
  */
-import { PERMISSION_USERS, ROLE_BY_ID, menusOfUser } from '@/data/permissions'
+import { PERMISSION_USERS, getPermissionRole, menusOfUser } from '@/data/permissions'
 import type { PermissionRole, PermissionUser, PermissionUserStatus } from '@/data/permissions'
 
 export type UserSortKey = 'name' | 'menuCount'
@@ -15,6 +15,7 @@ export interface ManagedUser {
   title: string
   roleIds: string[]
   status: PermissionUserStatus
+  positionId?: string | null
 }
 
 export interface ManagedUserRow extends ManagedUser {
@@ -27,11 +28,13 @@ export interface UserFormValues {
   name: string
   roleIds: string[]
   status: PermissionUserStatus
+  positionId?: string | null
 }
 
 export interface UserFormErrors {
   name?: string
   roleIds?: string
+  save?: string
 }
 
 export interface PaginatedUsers {
@@ -45,7 +48,7 @@ export interface PaginatedUsers {
 /* ---------------- 页面文案 ---------------- */
 export const USER_MANAGEMENT_UI = {
   title: '用户管理',
-  subtitle: '维护演示账号、角色归属与启停状态；增删改只作用于当前页面，刷新后恢复初始数据',
+  subtitle: '维护演示账号、角色归属与启停状态；角色、岗位与状态在演示工作台同步',
   toPermissionMap: '查看权限星图',
   searchLabel: '搜索用户',
   searchPlaceholder: '按姓名或角色搜索',
@@ -93,6 +96,10 @@ export const USER_MANAGEMENT_UI = {
   nameRequired: '姓名不能为空',
   rolesRequired: '至少选择一个角色',
   newUserTitle: '新成员',
+  positionLabel: '岗位',
+  noPosition: '未分配岗位',
+  saveFailed: '无法保存，请检查角色、岗位或存储状态。',
+  keepActive: '当前登录账号无法停用或删除。',
 }
 
 const nameCollator = new Intl.Collator('zh-Hans-CN', { sensitivity: 'base' })
@@ -115,7 +122,7 @@ export function createInitialManagedUsers(): ManagedUser[] {
 /** 给本地用户补齐角色对象与有效菜单数，展示层只读这一份派生结果 */
 export function toManagedUserRow(user: ManagedUser): ManagedUserRow {
   const roles = user.roleIds
-    .map((roleId) => ROLE_BY_ID.get(roleId))
+    .map(getPermissionRole)
     .filter((role): role is PermissionRole => role !== undefined)
 
   return {

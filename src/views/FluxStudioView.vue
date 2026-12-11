@@ -106,6 +106,10 @@
         </p>
       </aside>
 
+      <div ref="preview" class="studio__preview" tabindex="-1">
+        <FluxThemePreview :theme="selectedTheme ?? currentTheme ?? FLUX_THEMES[0]" />
+      </div>
+
       <!-- 六张卡常驻，筛选只切 visible：v-if 会把 WebGL 上下文和已经流动到的进度一起丢掉 -->
       <div class="grid">
         <!-- 初相位沿用旧版的 i * 13.7 + 1，两版同一套主题才流出同一段花纹，便于对照 -->
@@ -116,7 +120,10 @@
           :seed="index * 13.7 + 1"
           :visible="visibleIds.has(theme.id)"
           :running="flowRunning"
+          :selectable="true"
+          :selected="selectedTheme?.id === theme.id"
           :style="{ '--i': index }"
+          @select="selectCapsule(theme.id)"
         />
       </div>
     </div>
@@ -124,11 +131,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onScopeDispose, ref } from 'vue'
+import { computed, onScopeDispose, ref, useTemplateRef } from 'vue'
 import FluxCapsule from '@/components/flux/FluxCapsule.vue'
+import FluxThemePreview from '@/components/flux/FluxThemePreview.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { useDashboardTheme } from '@/composables/useDashboardTheme'
 import { COLOR_LAB_ENTRY, FLUX_STUDIO_UI } from '@/data/dashboard'
+import { downloadTextFile } from '@/data/download-text'
 import { FLUX_FILTER_ALL, FLUX_THEMES } from '@/data/fluxThemes'
 import { fluxThemeToCssText, fluxThemeToJson } from '@/data/themeBridge'
 import type { FluxTheme } from '@/data/fluxThemes'
@@ -179,7 +188,8 @@ function pad(value: number): string {
 const counterText = computed(() => `${pad(visibleIds.value.size)} / ${pad(FLUX_THEMES.length)}`)
 
 /* —— 应用到仪表盘：实验室是主题引擎，选中哪套就把哪套桥接成全站令牌 —— */
-const { currentThemeId, applyTheme, clearTheme } = useDashboardTheme()
+const { currentThemeId, currentTheme, applyTheme, clearTheme } = useDashboardTheme()
+const preview = useTemplateRef('preview')
 
 /** 当前筛选选中的主题；「全部」没有单一选中项，应用按钮因此禁用并在 title 里给原因 */
 const selectedTheme = computed<FluxTheme | null>(() =>
@@ -187,6 +197,11 @@ const selectedTheme = computed<FluxTheme | null>(() =>
     ? null
     : (FLUX_THEMES.find((theme) => theme.id === activeFilter.value) ?? null),
 )
+
+function selectCapsule(id: string): void {
+  activeFilter.value = id
+  preview.value?.focus()
+}
 
 /** 应用成功后短暂显示的主题英文名，驱动按钮的「已应用 · AURORA」反馈 */
 const justAppliedEn = ref<string | null>(null)
@@ -233,19 +248,6 @@ const exportJsonLabel = computed(() =>
     ? `${FLUX_STUDIO_UI.exportDone} · ${justExported.value.en}`
     : FLUX_STUDIO_UI.exportJson,
 )
-
-/** 文本存成下载文件：Blob + 临时锚点，点完即摘锚点并回收对象 URL，不留残余 */
-function downloadTextFile(filename: string, text: string, mimeType: string): void {
-  const blob = new Blob([text], { type: mimeType })
-  const url = URL.createObjectURL(blob)
-  const anchor = document.createElement('a')
-  anchor.href = url
-  anchor.download = filename
-  document.body.appendChild(anchor)
-  anchor.click()
-  anchor.remove()
-  URL.revokeObjectURL(url)
-}
 
 function exportSelectedTheme(kind: 'css' | 'json'): void {
   const theme = selectedTheme.value
@@ -326,8 +328,8 @@ onScopeDispose(() => {
 .head__actions {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
-  flex: none;
 }
 
 .pill {
@@ -516,9 +518,14 @@ onScopeDispose(() => {
 /* 地板宽约 270px：FLUX 字样 + 44px 左内边距 + 价格行，再窄就要压到材质上 */
 .grid {
   display: grid;
+  grid-column: 1 / -1;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: clamp(26px, 4.2cqi, 44px) clamp(24px, 4.4cqi, 46px);
   align-content: start;
+  min-width: 0;
+}
+
+.studio__preview {
   min-width: 0;
 }
 

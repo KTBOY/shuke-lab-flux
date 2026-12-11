@@ -51,7 +51,7 @@ const props = withDefaults(defineProps<Props>(), {
 const DIGITS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
 
 /** 每列错开一点再起步，滚起来才读得出「逐位」而不是整块平移 */
-const STAGGER_MS = 35
+const STAGGER_MS = 42
 const MAX_STAGGER_MS = 210
 
 /**
@@ -64,8 +64,10 @@ let rafId: number | null = null
 onMounted(() => {
   if (armed.value) return
   rafId = requestAnimationFrame(() => {
-    armed.value = true
-    rafId = null
+    rafId = requestAnimationFrame(() => {
+      armed.value = true
+      rafId = null
+    })
   })
 })
 
@@ -111,8 +113,8 @@ const cells = computed<RollCell[]>(() => {
 
 <style scoped>
 .roll {
-  --dur-roll: 0.5s;
-  --ease-roll: cubic-bezier(0.2, 0.7, 0.3, 1);
+  --dur-roll: 0.58s;
+  --ease-roll: cubic-bezier(0.16, 0.85, 0.24, 1);
   display: inline-flex;
   align-items: baseline;
 }
@@ -132,6 +134,7 @@ const cells = computed<RollCell[]>(() => {
 
 .roll__cell--digit {
   width: 0.62em;
+  mask-image: linear-gradient(transparent, var(--c-ink) 12% 88%, transparent);
 }
 
 .roll__strip {

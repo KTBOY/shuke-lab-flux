@@ -1,8 +1,13 @@
 import { computed, ref, watch } from 'vue'
 import type { ComputedRef, Ref } from 'vue'
 import {
+  getPermissionUser,
+  permissionUsers,
+  removePermissionUser,
+  updatePermissionUser,
+} from '@/data/permissions'
+import {
   USER_MANAGEMENT_UI,
-  createInitialManagedUsers,
   filterUsers,
   paginateUsers,
   sortUsers,
@@ -19,11 +24,6 @@ import type {
   UserSortKey,
 } from '@/data/userManagement'
 
-/**
- * @Author: zlc
- * @Description: 用户管理页本地状态 —— 静态权限数据只作为初始值，搜索、排序、分页与增删改
- *               都停留在当前页面实例内，不回写 permissions.ts，也不做持久化。
- */
 export interface UseUserManagement {
   query: Ref<string>
   sortKey: Ref<UserSortKey>
@@ -40,23 +40,23 @@ export interface UseUserManagement {
   toggleSort: (key: UserSortKey) => void
   setPage: (nextPage: number) => void
   setPageSize: (size: number) => void
-  toggleStatus: (id: string) => void
+  toggleStatus: (id: string) => boolean
   saveUser: (values: UserFormValues, editingId?: string) => UserFormErrors
-  deleteUser: (id: string) => void
+  deleteUser: (id: string) => boolean
   userById: (id: string) => ManagedUser | undefined
 }
 
-export function useUserManagement(): UseUserManagement {
-  const users = ref<ManagedUser[]>(createInitialManagedUsers())
+export function useUserManagement(
+  isVisible: (row: ManagedUserRow) => boolean = () => true,
+): UseUserManagement {
   const query = ref('')
   const sortKey = ref<UserSortKey>('name')
   const sortDirection = ref<UserSortDirection>('asc')
   const page = ref(1)
   const pageSize = ref(5)
-  let localIdSequence = 0
 
-  const rows = computed(() => users.value.map((user) => toManagedUserRow(user)))
-  const filteredRows = computed(() => filterUsers(rows.value, query.value))
+  const rows = computed(() => permissionUsers.value.map(toManagedUserRow))
+  const filteredRows = computed(() => filterUsers(rows.value, query.value).filter(isVisible))
   const sortedRows = computed(() =>
     sortUsers(filteredRows.value, sortKey.value, sortDirection.value),
   )
@@ -104,55 +104,37 @@ export function useUserManagement(): UseUserManagement {
     pageSize.value = size
   }
 
-  function toggleStatus(id: string): void {
-    const target = users.value.find((user) => user.id === id)
-    if (target) target.status = target.status === 'enabled' ? 'disabled' : 'enabled'
-  }
-
-  function createUserId(): string {
-    let id = ''
-    do {
-      localIdSequence += 1
-      id = `local-user-${Date.now().toString(36)}-${localIdSequence}`
-    } while (users.value.some((user) => user.id === id))
-    return id
+  function toggleStatus(id: string): boolean {
+    const user = getPermissionUser(id)
+    return (
+      !!user &&
+      updatePermissionUser({ ...user, status: user.status === 'enabled' ? 'disabled' : 'enabled' })
+    )
   }
 
   function saveUser(values: UserFormValues, editingId?: string): UserFormErrors {
     const errors = validateUserForm(values)
     if (Object.keys(errors).length > 0) return errors
 
-    const normalized: UserFormValues = {
-      name: values.name.trim(),
-      roleIds: [...values.roleIds],
+    const existing = editingId ? getPermissionUser(editingId) : undefined
+    if (editingId && !existing) return { save: USER_MANAGEMENT_UI.saveFailed }
+    const next = {
+      id: existing?.id ?? 'user-' + crypto.randomUUID(),
+      title: existing?.positionId
+        ? USER_MANAGEMENT_UI.newUserTitle
+        : (existing?.title ?? USER_MANAGEMENT_UI.newUserTitle),
+      name: values.name,
+      roleIds: values.roleIds,
       status: values.status,
+      positionId: values.positionId ?? null,
     }
-
-    if (editingId) {
-      const target = users.value.find((user) => user.id === editingId)
-      if (target) Object.assign(target, normalized)
-      return {}
-    }
-
-    users.value = [
-      {
-        id: createUserId(),
-        title: USER_MANAGEMENT_UI.newUserTitle,
-        ...normalized,
-      },
-      ...users.value,
-    ]
-    page.value = 1
+    if (!updatePermissionUser(next)) return { save: USER_MANAGEMENT_UI.saveFailed }
+    if (!editingId) page.value = 1
     return {}
   }
 
-  function deleteUser(id: string): void {
-    users.value = users.value.filter((user) => user.id !== id)
-  }
-
   function userById(id: string): ManagedUser | undefined {
-    const target = users.value.find((user) => user.id === id)
-    return target ? { ...target, roleIds: [...target.roleIds] } : undefined
+    return getPermissionUser(id)
   }
 
   return {
@@ -173,7 +155,7 @@ export function useUserManagement(): UseUserManagement {
     setPageSize,
     toggleStatus,
     saveUser,
-    deleteUser,
+    deleteUser: removePermissionUser,
     userById,
   }
 }

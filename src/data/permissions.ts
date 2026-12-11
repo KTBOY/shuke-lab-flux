@@ -1,8 +1,10 @@
 /**
  * @Author: zlc
- * @Description: 权限星图静态数据 —— 用户、角色、菜单三层与两段映射（用户→角色、角色→菜单），
- * 模板项目无后端，数据集中在此；星图的计数全部由组件现算，不另立口径
+ * @Description: 演示权限种子及用户、角色、岗位的共享目录
  */
+
+import { computed, shallowRef } from 'vue'
+import { ORGANIZATION, SEED_DEPARTMENTS } from '@/data/org-departments'
 
 /* ---------------- 类型 ---------------- */
 export type PermissionNodeKind = 'user' | 'role' | 'menu'
@@ -168,6 +170,200 @@ export const USER_BY_ID: ReadonlyMap<string, PermissionUser> = new Map(
   PERMISSION_USERS.map((user) => [user.id, user]),
 )
 
+export interface DirectoryUser extends PermissionUser {
+  positionId: string | null
+}
+
+export interface PermissionPosition {
+  id: string
+  name: string
+  departmentId: string
+}
+
+interface PermissionDirectory {
+  version: 1
+  users: DirectoryUser[]
+  roles: PermissionRole[]
+  positions: PermissionPosition[]
+}
+
+const DIRECTORY_KEY = 'flux-permission-directory-v1'
+const DEPARTMENT_IDS = new Set(ORGANIZATION.map((department) => department.id))
+
+function seedDirectory(): PermissionDirectory {
+  const positions = PERMISSION_USERS.map((user) => ({
+    id: 'position-' + user.id,
+    name: user.title,
+    departmentId: SEED_DEPARTMENTS[user.id],
+  }))
+  return {
+    version: 1,
+    roles: PERMISSION_ROLES,
+    positions,
+    users: PERMISSION_USERS.map((user, index) => ({ ...user, positionId: positions[index].id })),
+  }
+}
+
+function textValue(value: unknown, limit: number): value is string {
+  return typeof value === 'string' && value.trim().length > 0 && value.length <= limit
+}
+
+function uniqueIds(ids: readonly string[]): boolean {
+  return new Set(ids).size === ids.length
+}
+
+function references(value: unknown, ids: ReadonlySet<string>): value is string[] {
+  return (
+    Array.isArray(value) &&
+    value.every((id: unknown) => typeof id === 'string' && ids.has(id)) &&
+    uniqueIds(value)
+  )
+}
+
+function validateDirectory(value: unknown): value is PermissionDirectory {
+  const data = value as Partial<PermissionDirectory> | null
+  if (
+    data?.version !== 1 ||
+    !Array.isArray(data.roles) ||
+    !Array.isArray(data.positions) ||
+    !Array.isArray(data.users)
+  )
+    return false
+  const menus = new Set(MENU_BY_ID.keys())
+  if (
+    !data.roles.every(
+      (role) =>
+        textValue(role?.id, 80) &&
+        textValue(role.name, 40) &&
+        typeof role.desc === 'string' &&
+        role.desc.length <= 160 &&
+        references(role.menuIds, menus),
+    )
+  )
+    return false
+  if (
+    !data.positions.every(
+      (position) =>
+        textValue(position?.id, 80) &&
+        textValue(position.name, 40) &&
+        DEPARTMENT_IDS.has(position.departmentId),
+    )
+  )
+    return false
+  const roles = new Set(data.roles.map((role) => role.id))
+  const positions = new Set(data.positions.map((position) => position.id))
+  return (
+    roles.size === data.roles.length &&
+    positions.size === data.positions.length &&
+    uniqueIds(data.roles.map((role) => role.name.trim().toLocaleLowerCase())) &&
+    data.users.every(
+      (user) =>
+        textValue(user?.id, 80) &&
+        textValue(user.name, 60) &&
+        textValue(user.title, 60) &&
+        (user.status === 'enabled' || user.status === 'disabled') &&
+        references(user.roleIds, roles) &&
+        (user.positionId === null || positions.has(user.positionId)),
+    ) &&
+    uniqueIds(data.users.map((user) => user.id)) &&
+    data.users.some((user) => user.status === 'enabled')
+  )
+}
+
+function readDirectory(): PermissionDirectory | null {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(DIRECTORY_KEY) ?? 'null')
+    return validateDirectory(value) ? value : null
+  } catch {
+    return null
+  }
+}
+
+const directory = shallowRef(readDirectory() ?? seedDirectory())
+export const permissionRoles = computed(() => directory.value.roles)
+export const permissionPositions = computed(() => directory.value.positions)
+export const permissionUsers = computed(() => {
+  const byPosition = new Map(
+    directory.value.positions.map((position) => [position.id, position.name]),
+  )
+  return directory.value.users.map((user) => ({
+    ...user,
+    title: user.positionId ? (byPosition.get(user.positionId) ?? user.title) : user.title,
+  }))
+})
+
+export function getPermissionUser(id: string): DirectoryUser | undefined {
+  return permissionUsers.value.find((user) => user.id === id)
+}
+
+export function getPermissionRole(id: string): PermissionRole | undefined {
+  return permissionRoles.value.find((role) => role.id === id)
+}
+
+function commitDirectory(next: PermissionDirectory): boolean {
+  if (!validateDirectory(next)) return false
+  try {
+    localStorage.setItem(DIRECTORY_KEY, JSON.stringify(next))
+  } catch {
+    return false
+  }
+  directory.value = next
+  return true
+}
+
+function upsert<T extends { id: string }>(items: readonly T[], item: T): T[] {
+  return items.some(({ id }) => item.id === id)
+    ? items.map((previous) => (previous.id === item.id ? item : previous))
+    : [...items, item]
+}
+
+export function updatePermissionUser(user: DirectoryUser): boolean {
+  const next = { ...user, name: user.name.trim(), roleIds: [...user.roleIds] }
+  return commitDirectory({ ...directory.value, users: upsert(directory.value.users, next) })
+}
+
+export function removePermissionUser(id: string): boolean {
+  return commitDirectory({
+    ...directory.value,
+    users: directory.value.users.filter((user) => user.id !== id),
+  })
+}
+
+export function updatePermissionRole(role: PermissionRole): boolean {
+  const next = {
+    ...role,
+    name: role.name.trim(),
+    desc: role.desc.trim(),
+    menuIds: [...role.menuIds],
+  }
+  return commitDirectory({ ...directory.value, roles: upsert(directory.value.roles, next) })
+}
+
+export function removePermissionRole(id: string): boolean {
+  return commitDirectory({
+    ...directory.value,
+    roles: directory.value.roles.filter((role) => role.id !== id),
+  })
+}
+
+export function updatePermissionPosition(position: PermissionPosition): boolean {
+  const next = { ...position, name: position.name.trim() }
+  return commitDirectory({ ...directory.value, positions: upsert(directory.value.positions, next) })
+}
+
+export function removePermissionPosition(id: string): boolean {
+  return commitDirectory({
+    ...directory.value,
+    positions: directory.value.positions.filter((position) => position.id !== id),
+  })
+}
+
+export function syncPermissionDirectory(event: StorageEvent): void {
+  if (event.key === DIRECTORY_KEY || event.key === null) {
+    directory.value = readDirectory() ?? seedDirectory()
+  }
+}
+
 /** 角色实际拥有的菜单对象（按映射顺序） */
 export function menusOfRole(role: PermissionRole): PermissionMenu[] {
   return role.menuIds
@@ -178,7 +374,7 @@ export function menusOfRole(role: PermissionRole): PermissionMenu[] {
 /** 用户被分配的角色对象（按映射顺序） */
 export function rolesOfUser(user: PermissionUser): PermissionRole[] {
   return user.roleIds
-    .map((id) => ROLE_BY_ID.get(id))
+    .map(getPermissionRole)
     .filter((role): role is PermissionRole => role !== undefined)
 }
 
@@ -198,21 +394,27 @@ export function menusOfUser(user: PermissionUser): PermissionMenu[] {
 
 /** 拥有某角色的用户（详情面板反查用） */
 export function usersOfRole(roleId: string): PermissionUser[] {
-  return PERMISSION_USERS.filter((user) => user.roleIds.includes(roleId))
+  return permissionUsers.value.filter((user) => user.roleIds.includes(roleId))
 }
 
 /** 包含某菜单的角色（详情面板反查用） */
 export function rolesWithMenu(menuId: string): PermissionRole[] {
-  return PERMISSION_ROLES.filter((role) => role.menuIds.includes(menuId))
+  return permissionRoles.value.filter((role) => role.menuIds.includes(menuId))
 }
 
 /* ---------------- 统计（全部现算，避免写死数字与数据漂移） ---------------- */
 export const PERMISSION_STATS = {
-  userCount: PERMISSION_USERS.length,
-  roleCount: PERMISSION_ROLES.length,
+  get userCount() {
+    return permissionUsers.value.length
+  },
+  get roleCount() {
+    return permissionRoles.value.length
+  },
   menuCount: PERMISSION_MENUS.length,
   /** 角色→菜单映射总条数，星图连线规模的口径 */
-  grantCount: PERMISSION_ROLES.reduce((sum, role) => sum + role.menuIds.length, 0),
+  get grantCount() {
+    return permissionRoles.value.reduce((sum, role) => sum + role.menuIds.length, 0)
+  },
 }
 
 /* ---------------- 页面文案 ---------------- */
@@ -224,11 +426,13 @@ export const PERMISSION_KIND_LABEL: Record<PermissionNodeKind, string> = {
 
 export const PERMISSION_MAP_UI = {
   title: '权限星图',
-  subtitle: '用户、角色与菜单的授权关系全貌 —— 点角色展开菜单分支，点用户追溯他的权限链路',
+  subtitle: '查看用户、角色与菜单之间的授权关系。',
   backToDashboard: '返回仪表盘',
   usersTitle: '用户',
-  usersHint: '点任意用户，光点会沿「用户 → 角色 → 菜单」逐段追溯',
-  detailTitle: '节点详情',
+  usersHint: '选择用户，追溯他的授权路径。',
+  overviewHint: '选择角色，查看菜单分支。',
+  resetOverview: '回到概览',
+  closeDetail: '关闭节点详情',
   breadcrumbRoot: '权限星图',
   roleMenuCount: '个菜单',
   userRoleCount: '个角色',
@@ -237,8 +441,73 @@ export const PERMISSION_MAP_UI = {
   includedInRoles: '包含于角色',
   heldByUsers: '持有用户',
   traceDone: '已追溯到',
-  legendHub: '主节点（带刻度环）',
-  legendRole: '角色（点击展开 / 收起）',
-  legendMenu: '菜单叶子',
+  legendHub: '主节点',
+  legendRole: '角色',
+  legendMenu: '菜单',
   mapAriaLabel: '权限星图：用户、角色与菜单的授权关系图',
 }
+
+export const PERMISSION_DIRECTORY_UI = {
+  directory: '权限目录',
+  list: '角色列表',
+  matrix: '授权矩阵',
+  star: '权限星图',
+  members: '位成员',
+  rules: '项授权',
+  menu: '菜单',
+  granted: '已授权',
+  denied: '未授权',
+  replay: '重播追溯',
+  pause: '暂停轨迹',
+  resume: '恢复轨迹',
+  home: '工作台',
+  system: '系统管理',
+  operations: '运营工具',
+  menuDescription: '按分组查看工作台菜单及授权角色。',
+  topology: '菜单拓扑',
+  menuGroup: '导航分组',
+  menuRoles: '授权角色',
+  openPage: '打开页面',
+  menuList: '分组列表',
+  addRole: '新增角色',
+  editRole: '编辑角色',
+  roleName: '角色名称',
+  roleDescription: '角色说明',
+  grants: '授予菜单',
+  save: '保存',
+  cancel: '取消',
+  removeRole: '删除角色',
+  confirmRemove: '确认删除这个角色？',
+  confirm: '确认删除',
+  assigned: '角色仍有成员，请先调整成员分配。',
+  saveFailed: '保存失败。请确认名称唯一、授权项有效且浏览器存储可写。',
+  saved: '角色目录已更新。',
+}
+
+const SYSTEM_MENU_IDS = new Set([
+  'user-manage',
+  'role-manage',
+  'permission-map',
+  'settings',
+  'dictionary',
+  'audit-log',
+])
+export const PERMISSION_MENU_GROUPS = [
+  {
+    id: 'home',
+    title: PERMISSION_DIRECTORY_UI.home,
+    menus: PERMISSION_MENUS.filter((menu) => menu.id === 'dashboard'),
+  },
+  {
+    id: 'system',
+    title: PERMISSION_DIRECTORY_UI.system,
+    menus: PERMISSION_MENUS.filter((menu) => SYSTEM_MENU_IDS.has(menu.id)),
+  },
+  {
+    id: 'operations',
+    title: PERMISSION_DIRECTORY_UI.operations,
+    menus: PERMISSION_MENUS.filter(
+      (menu) => menu.id !== 'dashboard' && !SYSTEM_MENU_IDS.has(menu.id),
+    ),
+  },
+]

@@ -648,8 +648,8 @@ export interface PageEntry {
 
 export const COLOR_LAB_ENTRY: PageEntry = {
   icon: 'disc',
-  title: 'FLUX 颜色生成器',
-  desc: 'WebGL 流体色彩 · 6 套配色主题，悬停与鼠标搅动会加快流速',
+  title: 'FLUX 颜色实验室',
+  desc: '为你的 Vue 仪表盘试一套配色，查看浅色和深色效果，复制 CSS 带走。',
   action: '进入颜色实验室',
 }
 
@@ -803,7 +803,7 @@ export const LOGIN_UI: LoginUi = {
   submit: '登录',
   submitting: '登录中…',
   quickEntry: '一键体验',
-  quickEntryHint: '以周明远（超级管理员）直接进入，不用填密码',
+  quickEntryHint: '使用可用的演示账号直接进入',
   toColorLab: '先逛逛颜色实验室',
   navLogin: '登录',
   accountMenuLabel: '账号',

@@ -5,8 +5,21 @@
 <template>
   <figure class="capsule" :class="{ 'is-hidden': !visible }">
     <figcaption class="capsule__label">
-      {{ theme.en }}
-      <span class="capsule__label-cn">{{ theme.cn }}</span>
+      <button
+        v-if="selectable"
+        type="button"
+        class="capsule__select"
+        :aria-label="previewLabel"
+        :aria-pressed="selected"
+        @click="emit('select')"
+      >
+        {{ theme.en }}
+        <span class="capsule__label-cn">{{ theme.cn }}</span>
+      </button>
+      <template v-else>
+        {{ theme.en }}
+        <span class="capsule__label-cn">{{ theme.cn }}</span>
+      </template>
     </figcaption>
 
     <div
@@ -31,12 +44,13 @@
 <script setup lang="ts">
 import { computed, useTemplateRef, watch } from 'vue'
 import { fluxFallbackStyle, useFluidField } from '@/composables/useFluidField'
+import { FLUX_PREVIEW_UI } from '@/data/flux-preview'
 import { FLUX_CARD_PRICE } from '@/data/fluxThemes'
 import type { FluxTheme } from '@/data/fluxThemes'
 
 defineOptions({ name: 'Flux-Capsule' })
 
-const props = defineProps<{
+interface Props {
   theme: FluxTheme
   /** 噪声初相位，由列表下标推出，六张卡才不会跳同一段舞 */
   seed: number
@@ -44,7 +58,15 @@ const props = defineProps<{
   visible: boolean
   /** 全局流动开关，暂停时定格在当前花纹 */
   running: boolean
-}>()
+  selectable?: boolean
+  selected?: boolean
+}
+
+const props = defineProps<Props>()
+const emit = defineEmits<{ select: [] }>()
+const previewLabel = computed(
+  () => `${FLUX_PREVIEW_UI.title} · ${props.theme.cn} ${props.theme.en}`,
+)
 
 const canvasRef = useTemplateRef<HTMLCanvasElement>('canvasRef')
 const field = useFluidField(canvasRef, { theme: props.theme, seed: props.seed })
@@ -87,6 +109,19 @@ watch(() => props.running, field.setRunning, { immediate: true })
   letter-spacing: 0;
   text-transform: none;
   color: var(--c-ink-2);
+}
+
+.capsule__select {
+  padding: 5px 10px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-pill);
+  font: inherit;
+  letter-spacing: inherit;
+}
+
+.capsule__select:hover,
+.capsule__select[aria-pressed='true'] {
+  background: var(--c-surface);
 }
 
 /* 药丸玻璃壳：亮边勾轮廓 + 顶部内圈光 + 底部体积阴影，材质语言与旧页一致 */

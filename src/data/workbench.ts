@@ -14,6 +14,7 @@ import {
   WORKBENCH_NAV_LABEL,
 } from '@/data/dashboard'
 import { PERMISSION_USERS } from '@/data/permissions'
+import { ADMIN_PAGES } from '@/data/console-settings'
 import type { ROUTE_NAME } from '@/router'
 
 const HOUR_MS = 3_600_000
@@ -318,15 +319,20 @@ export const WORKBENCH_SOURCE: WorkbenchSource = {
 
 /* ---------------- 侧栏导航 ---------------- */
 
-/** 侧栏只链这五张页面：登录、404 与旧版单文件不该出现在工作台导航里 */
 type WorkbenchRouteName = Extract<
   (typeof ROUTE_NAME)[keyof typeof ROUTE_NAME],
-  'workbench' | 'dashboard' | 'users' | 'permissions' | 'color-lab'
+  | 'workbench'
+  | 'dashboard'
+  | 'users'
+  | 'permissions'
+  | 'color-lab'
+  | 'login-logs'
+  | 'operation-logs'
 >
 
 export interface WorkbenchNavItem {
   label: string
-  routeName: WorkbenchRouteName
+  routeName: WorkbenchRouteName | (typeof ADMIN_PAGES)[number]['routeName']
 }
 
 export const WORKBENCH_NAV: readonly WorkbenchNavItem[] = [
@@ -334,6 +340,9 @@ export const WORKBENCH_NAV: readonly WorkbenchNavItem[] = [
   { label: CONTENT_DASHBOARD_NAV_LABEL, routeName: 'dashboard' },
   { label: USERS_NAV_LABEL, routeName: 'users' },
   { label: PERMISSIONS_NAV_LABEL, routeName: 'permissions' },
+  { label: '登录日志', routeName: 'login-logs' },
+  { label: '操作日志', routeName: 'operation-logs' },
+  ...ADMIN_PAGES,
   { label: COLOR_LAB_NAV_LABEL, routeName: 'color-lab' },
 ]
 
@@ -381,7 +390,6 @@ export const WORKBENCH_UI = {
     empty: '所选范围内没有登录记录',
     deltaUnavailable: '无可比周期',
     chartHint: '左右方向键或指针移动查看每个时间桶',
-    readout: '{label} · {count} {unit}',
   },
 
   /** 两张侧卡共用一个 Widget，Registry 里的注册标题 */

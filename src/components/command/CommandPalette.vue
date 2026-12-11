@@ -49,11 +49,21 @@
                 :key="idx"
                 class="cmdk__chain"
               >
-                <span class="cmdk__chip">{{ chain.user.name }}</span>
+                <button type="button" class="cmdk__chip" @click="openEntity('user', chain.user.id)">
+                  {{ chain.user.name }}
+                </button>
                 <span class="cmdk__arrow">→</span>
-                <span class="cmdk__chip">{{ chain.role.name }}</span>
+                <button type="button" class="cmdk__chip" @click="openEntity('role', chain.role.id)">
+                  {{ chain.role.name }}
+                </button>
                 <span class="cmdk__arrow">→</span>
-                <span class="cmdk__chip cmdk__chip--menu">{{ chain.menu.name }}</span>
+                <button
+                  type="button"
+                  class="cmdk__chip cmdk__chip--menu"
+                  @click="openEntity('menu', chain.menu.id)"
+                >
+                  {{ chain.menu.name }}
+                </button>
               </div>
               <p v-if="answer.chains.length > CHAIN_LIMIT" class="cmdk__more">
                 …{{ answer.chains.length - CHAIN_LIMIT }} {{ COMMAND_PALETTE_UI.chainMore }}
@@ -75,6 +85,18 @@
                 </span>
               </div>
             </template>
+
+            <div v-else-if="answer.type === 'gap'" class="cmdk__chips">
+              <button
+                v-for="item in answer.items"
+                :key="item.id"
+                type="button"
+                class="cmdk__chip"
+                @click="openEntity(answer.kind, item.id)"
+              >
+                {{ item.name }}
+              </button>
+            </div>
 
             <template v-else-if="answer.type === 'unknown'">
               <p class="cmdk__sub">{{ COMMAND_PALETTE_UI.unknownExamplesLabel }}</p>
@@ -98,6 +120,17 @@
 
           <!-- 搜索态：分组结果 / 空状态 / 问答入口 -->
           <template v-else>
+            <div v-if="!query" class="cmdk__examples">
+              <button
+                v-for="example in COMMAND_PALETTE_UI.exampleQuestions"
+                :key="example"
+                type="button"
+                class="cmdk__example"
+                @click="askExample(example)"
+              >
+                {{ example }}
+              </button>
+            </div>
             <div v-for="group in indexedGroups" :key="group.id" class="cmdk__group">
               <p class="cmdk__group-title">{{ group.label }}</p>
               <button
@@ -161,7 +194,6 @@ import {
   searchCommands,
 } from '@/data/commandPalette'
 import type { CommandGroup, CommandItem, PermissionAnswer } from '@/data/commandPalette'
-import { HIDDEN_ENTRY_LABELS } from '@/data/dashboard'
 import { ROUTE_NAME } from '@/router'
 
 defineOptions({ name: 'Command-Palette' })
@@ -193,17 +225,7 @@ const answer = computed<PermissionAnswer | null>(() => {
 
 const summary = computed(() => (answer.value ? answerSummary(answer.value) : ''))
 
-/** 暂时隐藏：名单里的页面入口，以及只会跳去权限星图的实体条目 */
-function isEntryHidden(item: CommandItem): boolean {
-  return item.kind === 'entity' || HIDDEN_ENTRY_LABELS.includes(item.label)
-}
-
-const groups = computed<CommandGroup[]>(() => {
-  if (answer.value) return []
-  return searchCommands(query.value)
-    .map((group) => ({ ...group, items: group.items.filter((item) => !isEntryHidden(item)) }))
-    .filter((group) => group.items.length > 0)
-})
+const groups = computed<CommandGroup[]>(() => (answer.value ? [] : searchCommands(query.value)))
 const flatItems = computed(() => flattenGroups(groups.value))
 
 /** 搜索无果且输入非空时，给一条「用问答试试」的入口行（排在全部结果之后） */
@@ -263,9 +285,8 @@ function runItem(item: CommandItem): void {
     void router.push({ name: item.routeName })
     return
   }
-  if (item.kind === 'entity') {
-    closePalette()
-    void router.push({ name: ROUTE_NAME.permissions })
+  if (item.kind === 'entity' && item.entityKind && item.entityId) {
+    openEntity(item.entityKind, item.entityId)
     return
   }
   if (item.kind === 'action' && item.actionId) {
@@ -282,6 +303,11 @@ function runItem(item: CommandItem): void {
     }
     closePalette()
   }
+}
+
+function openEntity(kind: 'user' | 'role' | 'menu', id: string): void {
+  closePalette()
+  void router.push({ name: ROUTE_NAME.permissions, query: { kind, id } })
 }
 
 function runActive(): void {

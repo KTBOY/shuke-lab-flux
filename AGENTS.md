@@ -39,6 +39,8 @@
 - 组件文件 PascalCase(`FluxCapsule.vue`),路由视图以 `View` 结尾(`FluxStudioView.vue`),数据与工具模块 kebab-case(`fluxThemes.ts`)。
 - **新增文件名一律 ASCII**:`assets/录屏_*.gif` 是历史遗留,别再制造需要转义的引用。
 - 不写 `index.ts` 桶文件,不做无意义的目录嵌套。
+- **视频分析图片**：分析项目相关视频时，截帧、拼图、对照截图等图片统一存放于当前项目根目录的 `.codex/video-analysis/`，作为本地分析产物。
+- 对照视频或设计稿修改页面视觉与动效时，使用项目技能 [flux-visual-review](.agents/skills/flux-visual-review/SKILL.md)。
 
 ## 提交信息
 

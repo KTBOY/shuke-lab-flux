@@ -2,7 +2,8 @@
 /**
  * 包体预算断言：构建产物超预算就以非零码退出，接在 npm run build 末尾当门禁。
  * 口径只量 JS 与 CSS（gzip level 9），字体与图片不计入——它们换不动 3D / 玻璃拟态这类改动。
- * 预算 = 2026-12-05 实测值上浮约 20%：正常迭代有余量，引入 three.js 这类整库会直接撞线。
+ * 2026-12-11 增加审计日志、组织图和配置工具的懒加载路由，总量预算随页面范围调整。
+ * 单文件上限继续约束入口与共享依赖，避免把管理页面代码推入首页首包。
  * 用法：npm run budget:check   （需先 npm run build）
  */
 import { readdir, readFile } from 'node:fs/promises'
@@ -16,9 +17,9 @@ const DIST = resolve(ROOT, 'dist')
 
 const KIB = 1024
 const BUDGET = {
-  jsTotalGzip: 120 * KIB,
+  jsTotalGzip: 145 * KIB,
   jsChunkGzip: 85 * KIB,
-  cssTotalGzip: 22 * KIB,
+  cssTotalGzip: 29 * KIB,
 }
 
 async function collect(dir) {

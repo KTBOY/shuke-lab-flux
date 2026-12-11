@@ -4,7 +4,7 @@
 
 **FLUX is a WebGL fluid color lab that themes a complete, hand-rolled Vue 3 admin console — with a permission star map, ⌘K permission Q&A, dark mode, and CRUD.**
 
-**FLUX 是一个 WebGL 流体颜色实验室，也是一套完整的 Vue 3 后台控制台：选一套流动配色，就能给整套后台换肤。**
+**为你的 Vue 仪表盘试一套配色。用流体胶囊选色或输入品牌 HEX，在首页预览浅色和深色效果，再复制主题 CSS。**
 
 [![GitHub stars](https://img.shields.io/github/stars/KTBOY/shuke-lab-flux?style=flat-square)](https://github.com/KTBOY/shuke-lab-flux/stargazers)
 [![GitHub forks](https://img.shields.io/github/forks/KTBOY/shuke-lab-flux?style=flat-square)](https://github.com/KTBOY/shuke-lab-flux/forks)
@@ -18,6 +18,8 @@
 一个仓库、两条线:**FLUX 流体颜色生成器**(Vue 版 + 零依赖单文件旧版)与 **Crestio 内容仪表盘工作台**(Vue 3 + TypeScript + Vite,不接 UI 组件库全部手写;唯一的第三方运行时库是渲染工时柱状图的 `sk-chart-duo`)。三者打包成同一个静态站点,共用一层导航外壳,**颜色实验室是站点首页**,仪表盘在 `/#/dashboard`,实验室页有一条入口过去。如今,实验室的配色已经能直接驱动仪表盘主题,工作台也补齐了权限、用户、搜索、登录与深色模式。
 
 ## 功能全景 / Features
+
+首页可免登录检查文字对比度，并通过「在 Vue 项目里使用」查看接入示例。进入演示工作台后，可从侧栏打开权限目录、部门图、登录日志和操作日志、字典与参数配置。各模块和动效的验收标准见 [实现计划](docs/superpowers/plans/2026-12-11-flux-theme-and-admin-motion.md)。
 
 管理区页面会先经过**演示模式登录**(可选演示身份后输入任意非空密码,也可一键体验;它用于展示登录与守卫流程,不是生产级鉴权)。点击下面的在线体验链接,登录后会按原目标页回跳。
 

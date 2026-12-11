@@ -6,13 +6,14 @@
  *               的映射与派生，数据里没有的权限一律答不出，不猜不编。
  */
 import { CONTENT_DASHBOARD_NAV_LABEL, WORKBENCH_NAV_LABEL } from '@/data/dashboard'
+import { ADMIN_PAGES } from '@/data/console-settings'
 import { FLUX_THEMES } from '@/data/fluxThemes'
 import type { IconName } from '@/data/icons'
 import {
   MENU_BY_ID,
   PERMISSION_MENUS,
-  PERMISSION_ROLES,
-  PERMISSION_USERS,
+  permissionRoles,
+  permissionUsers,
   menusOfRole,
   menusOfUser,
   rolesOfUser,
@@ -79,7 +80,13 @@ export const COMMAND_PALETTE_UI = {
   backToResults: '返回搜索结果',
   unknownAnswer: '这个问题我暂时答不上来 —— 我只能查权限数据里真实存在的用户、角色和菜单。',
   unknownExamplesLabel: '可以这样问我：',
-  exampleQuestions: ['谁能导出数据？', '运营有什么权限？', '苏晴能管理用户吗？'],
+  exampleQuestions: [
+    '谁能删除用户？',
+    '哪些角色没人用？',
+    '哪些用户还没分配角色？',
+    '哪些菜单没有授予任何角色？',
+    '谁能导出数据？',
+  ],
   chainMore: '条链路',
   chainsLabel: '授权链路',
   menusLabel: '菜单清单',
@@ -99,8 +106,26 @@ const PAGE_ITEMS: CommandItem[] = [
     label: WORKBENCH_NAV_LABEL,
     hint: '登录后的默认落点：登录脉搏与五张侧卡',
     icon: 'briefcase',
-    keywords: '工作台 登录 脉搏 登录日志 workbench login',
+    keywords: '工作台 登录 脉搏 workbench login',
     routeName: 'workbench',
+  },
+  {
+    id: 'page:login-logs',
+    kind: 'page',
+    label: '登录日志',
+    hint: '查看登录热力、趋势与结果',
+    icon: 'history',
+    keywords: '登录日志 热力 趋势 审计 login logs',
+    routeName: 'login-logs',
+  },
+  {
+    id: 'page:operation-logs',
+    kind: 'page',
+    label: '操作日志',
+    hint: '查询接口操作明细、参数与耗时',
+    icon: 'history',
+    keywords: '操作日志 请求 参数 耗时 审计 audit operation logs',
+    routeName: 'operation-logs',
   },
   {
     id: 'page:dashboard',
@@ -147,6 +172,12 @@ const PAGE_ITEMS: CommandItem[] = [
     keywords: '旧版 单文件 实验室 legacy flux old',
     routeName: 'color-lab-legacy',
   },
+  ...ADMIN_PAGES.map<CommandItem>((page) => ({
+    ...page,
+    id: 'page:' + page.routeName,
+    kind: 'page',
+    keywords: [page.routeName, page.label, page.hint].join(' '),
+  })),
 ]
 
 const ACTION_ITEMS: CommandItem[] = [
@@ -201,8 +232,8 @@ const ENTITY_ICON: Record<CommandEntityKind, IconName> = {
   menu: 'link',
 }
 
-const ENTITY_ITEMS: CommandItem[] = [
-  ...PERMISSION_USERS.map<CommandItem>((user) => ({
+const entityItems = (): CommandItem[] => [
+  ...permissionUsers.value.map<CommandItem>((user) => ({
     id: `entity:user:${user.id}`,
     kind: 'entity',
     label: user.name,
@@ -212,7 +243,7 @@ const ENTITY_ITEMS: CommandItem[] = [
     entityKind: 'user',
     entityId: user.id,
   })),
-  ...PERMISSION_ROLES.map<CommandItem>((role) => ({
+  ...permissionRoles.value.map<CommandItem>((role) => ({
     id: `entity:role:${role.id}`,
     kind: 'entity',
     label: role.name,
@@ -235,7 +266,6 @@ const ENTITY_ITEMS: CommandItem[] = [
 ]
 
 /** 全量目录（页面 + 动作 + 实体），顺序即分组顺序 */
-export const COMMAND_CATALOG: CommandItem[] = [...PAGE_ITEMS, ...ACTION_ITEMS, ...ENTITY_ITEMS]
 
 /* ---------------- 搜索 ---------------- */
 
@@ -270,7 +300,8 @@ export function searchCommands(rawQuery: string): CommandGroup[] {
   const groups: CommandGroup[] = []
 
   GROUP_ORDER.forEach((kind) => {
-    const pool = COMMAND_CATALOG.filter((item) => item.kind === kind)
+    const pool =
+      kind === 'page' ? PAGE_ITEMS : kind === 'action' ? ACTION_ITEMS : query ? entityItems() : []
     const items =
       query === '' ? (kind === 'entity' ? [] : pool) : pool.filter((item) => matches(item, query))
     const sliced = items.slice(0, GROUP_LIMIT)
@@ -356,6 +387,11 @@ export interface PermissionChain {
   menu: PermissionMenu
 }
 
+interface GapItem {
+  id: string
+  name: string
+}
+
 export type PermissionAnswer =
   | {
       type: 'who-can'
@@ -383,6 +419,7 @@ export type PermissionAnswer =
       viaRoles: PermissionRole[]
       menus: PermissionMenu[]
     }
+  | { type: 'gap'; kind: CommandEntityKind; items: GapItem[] }
   | { type: 'unknown' }
 
 /** 结论句：组件直接展示，规则细节都收口在这里便于单测 */
@@ -391,7 +428,8 @@ export function answerSummary(answer: PermissionAnswer): string {
     case 'who-can': {
       if (answer.roles.length === 0) return `没有任何角色拥有「${answer.menu.name}」。`
       const roleNames = answer.roles.map((role) => role.name).join('、')
-      const userNames = [...new Set(answer.chains.map((chain) => chain.user.name))].join('、')
+      const userNames =
+        [...new Set(answer.chains.map((chain) => chain.user.name))].join('、') || '暂无可用账号'
       return `「${answer.menu.name}」属于 ${roleNames}，共 ${answer.roles.length} 个角色；持有这些角色的用户是 ${userNames}。`
     }
     case 'role-check': {
@@ -407,6 +445,7 @@ export function answerSummary(answer: PermissionAnswer): string {
             .join('、')}。`
     }
     case 'user-check': {
+      if (answer.user.status === 'disabled') return answer.user.name + '的演示账号已停用。'
       if (answer.menu === null) {
         const roleNames = answer.viaRoles.map((role) => role.name).join('、')
         return `${answer.user.name}经由 ${roleNames} 共拥有 ${answer.menus.length} 个菜单：${answer.menus
@@ -423,6 +462,10 @@ export function answerSummary(answer: PermissionAnswer): string {
     }
     case 'unknown':
       return COMMAND_PALETTE_UI.unknownAnswer
+    case 'gap': {
+      const labels = { role: '无成员角色', user: '无角色用户', menu: '未授权菜单' }
+      return labels[answer.kind] + ' · ' + answer.items.length
+    }
   }
 }
 
@@ -433,6 +476,27 @@ export function answerSummary(answer: PermissionAnswer): string {
 export function answerPermissionQuestion(raw: string): PermissionAnswer | null {
   const text = raw.trim()
   if (!isQuestionLike(text)) return null
+  if (text.includes('角色没人') || text.includes('无成员角色')) {
+    return {
+      type: 'gap',
+      kind: 'role',
+      items: permissionRoles.value.filter((role) => !usersOfRole(role.id).length),
+    }
+  }
+  if (text.includes('没分配角色') || text.includes('无角色用户')) {
+    return {
+      type: 'gap',
+      kind: 'user',
+      items: permissionUsers.value.filter((user) => rolesOfUser(user).length === 0),
+    }
+  }
+  if (text.includes('菜单没有授予') || text.includes('未授权菜单')) {
+    return {
+      type: 'gap',
+      kind: 'menu',
+      items: PERMISSION_MENUS.filter((menu) => !rolesWithMenu(menu.id).length),
+    }
+  }
 
   const asksWho = text.includes('谁') || text.includes('哪些') || text.includes('哪位')
   const menu = findMenu(text)
@@ -442,13 +506,15 @@ export function answerPermissionQuestion(raw: string): PermissionAnswer | null {
     if (!menu) return { type: 'unknown' }
     const roles = rolesWithMenu(menu.id)
     const chains: PermissionChain[] = roles.flatMap((role) =>
-      usersOfRole(role.id).map((user) => ({ user, role, menu })),
+      usersOfRole(role.id)
+        .filter((user) => user.status === 'enabled')
+        .map((user) => ({ user, role, menu })),
     )
     return { type: 'who-can', menu, roles, chains }
   }
 
   /* 某角色能 X 吗 / 有什么权限：角色名全名优先匹配 */
-  const role = findByName(PERMISSION_ROLES, text)
+  const role = findByName(permissionRoles.value, text)
   if (role) {
     const menus = menusOfRole(role)
     return {
@@ -461,7 +527,7 @@ export function answerPermissionQuestion(raw: string): PermissionAnswer | null {
   }
 
   /* 某用户能 X 吗 / 有什么权限：经由他的角色判定 */
-  const user = findByName(PERMISSION_USERS, text)
+  const user = findByName(permissionUsers.value, text)
   if (user) {
     const menus = menusOfUser(user)
     if (menu === null) {
@@ -475,14 +541,23 @@ export function answerPermissionQuestion(raw: string): PermissionAnswer | null {
       }
     }
     const viaRoles = rolesOfUser(user).filter((candidate) => candidate.menuIds.includes(menu.id))
-    return { type: 'user-check', user, menu, allowed: viaRoles.length > 0, viaRoles, menus }
+    return {
+      type: 'user-check',
+      user,
+      menu,
+      allowed: user.status === 'enabled' && viaRoles.length > 0,
+      viaRoles,
+      menus,
+    }
   }
 
   /* 只点到菜单、没点到人的问法（如「导出数据可以吗」）：按谁能处理 */
   if (menu && (text.includes('权限') || text.includes('可以') || text.includes('有权'))) {
     const roles = rolesWithMenu(menu.id)
     const chains: PermissionChain[] = roles.flatMap((role) =>
-      usersOfRole(role.id).map((user) => ({ user, role, menu })),
+      usersOfRole(role.id)
+        .filter((user) => user.status === 'enabled')
+        .map((user) => ({ user, role, menu })),
     )
     return { type: 'who-can', menu, roles, chains }
   }

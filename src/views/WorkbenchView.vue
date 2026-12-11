@@ -59,8 +59,8 @@ import { rolesOfUser } from '@/data/permissions'
 
 defineOptions({ name: 'Workbench-View' })
 
-/** 入场总时长：六张卡错峰（5 × 80ms）+ 单张 450ms */
-const ENTRANCE_MS = 850
+const CARD_ENTRANCE_MS = 610
+const CARD_STAGGER_MS = 57
 
 const ui = WORKBENCH_UI
 const store = useDashboardStudioStore()
@@ -106,10 +106,13 @@ watch(workbench.rangeId, () => {
 })
 
 onMounted(() => {
-  entranceTimer = window.setTimeout(() => {
-    entering.value = false
-    entranceTimer = null
-  }, ENTRANCE_MS)
+  entranceTimer = window.setTimeout(
+    () => {
+      entering.value = false
+      entranceTimer = null
+    },
+    CARD_ENTRANCE_MS + Math.max(0, widgets.value.length - 1) * CARD_STAGGER_MS,
+  )
 })
 
 onScopeDispose(() => {
@@ -119,6 +122,10 @@ onScopeDispose(() => {
 function cellStyle(widget: WidgetInstanceSchema, index: number): CSSProperties {
   return {
     '--i': String(index),
+    '--dur-in': CARD_ENTRANCE_MS + 'ms',
+    '--stagger': CARD_STAGGER_MS + 'ms',
+    '--entry-x': (widget.layout.x >= 8 ? 44 : widget.layout.x === 0 ? -28 : 10) + 'px',
+    '--entry-y': (widget.layout.y >= 2 ? 50 : 34) + 'px',
     '--x': String(widget.layout.x + 1),
     '--y': String(widget.layout.y + 1),
     '--w': String(widget.layout.w),
@@ -130,9 +137,8 @@ function cellStyle(widget: WidgetInstanceSchema, index: number): CSSProperties {
 
 <style scoped>
 .wb-view {
-  --ease-out: cubic-bezier(0.2, 0.7, 0.3, 1);
-  --dur-in: 0.45s;
-  --stagger: 80ms;
+  --ease-entry: cubic-bezier(0.25, 0.74, 0.32, 1);
+  overflow-x: clip;
 }
 
 .wb-page {
@@ -170,13 +176,31 @@ function cellStyle(widget: WidgetInstanceSchema, index: number): CSSProperties {
   grid-column: var(--x) / span var(--w);
   grid-row: var(--y) / span var(--h);
   min-width: 0;
-  animation: rise-in var(--dur-in) var(--ease-out) both;
+  animation: wb-spring-in var(--dur-in) var(--ease-entry) both;
   animation-delay: calc(var(--i) * var(--stagger));
 }
 
 /* 入场结束或被周期切换打断：直接落终态，不再重播 */
 .wb-page__grid.is-entered .wb-page__cell {
   animation: none;
+}
+
+@keyframes wb-spring-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(var(--entry-x), var(--entry-y), 0) scale(0.88);
+  }
+  50% {
+    opacity: 1;
+    transform: translate3d(0, -7px, 0) scale(1.025);
+  }
+  76% {
+    transform: translate3d(0, 3px, 0) scale(0.993);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 /* 窄桌面 / 平板：主卡独占一行，其余按 6 列重排 */

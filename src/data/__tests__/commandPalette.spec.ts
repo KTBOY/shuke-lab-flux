@@ -95,7 +95,6 @@ describe('answerPermissionQuestion', () => {
       '韩子墨',
       '吴若曦',
       '顾一舟',
-      '唐婉婷',
     ])
     expect(answer.chains.every((chain) => chain.menu.id === 'export')).toBe(true)
     expect(answerSummary(answer)).toContain('数据导出')

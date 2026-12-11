@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue'
 import type { ComputedRef, Ref } from 'vue'
-import { USER_BY_ID } from '@/data/permissions'
+import { getPermissionUser } from '@/data/permissions'
 import type { PermissionUser } from '@/data/permissions'
 
 /**
@@ -28,9 +28,10 @@ type AuthStoreKind = 'local' | 'session'
 
 const currentUserId = ref<string | null>(null)
 
-const currentUser = computed<PermissionUser | null>(() =>
-  currentUserId.value ? (USER_BY_ID.get(currentUserId.value) ?? null) : null,
-)
+const currentUser = computed<PermissionUser | null>(() => {
+  const user = currentUserId.value ? getPermissionUser(currentUserId.value) : undefined
+  return user?.status === 'enabled' ? user : null
+})
 
 const isLoggedIn = computed(() => currentUser.value !== null)
 
@@ -124,7 +125,7 @@ export interface UseAuth {
 
 export function useAuth(): UseAuth {
   function loginAs(userId: string, options: LoginOptions = {}): boolean {
-    if (!USER_BY_ID.has(userId)) return false
+    if (getPermissionUser(userId)?.status !== 'enabled') return false
     const remember = options.remember ?? true
     const target: AuthStoreKind = remember ? 'local' : 'session'
     currentUserId.value = userId
@@ -144,7 +145,7 @@ export function useAuth(): UseAuth {
     for (const kind of ['session', 'local'] as const) {
       const stored = readStoredUserId(kind)
       if (stored === null) continue
-      if (USER_BY_ID.has(stored)) {
+      if (getPermissionUser(stored)?.status === 'enabled') {
         currentUserId.value = stored
         return true
       }

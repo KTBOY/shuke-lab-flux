@@ -5,7 +5,7 @@
  *               对勾描出，再统一提交会话并回跳。阶段只有一个状态（data-phase），动画全在 CSS。
 -->
 <template>
-  <div class="login" :data-phase="phase">
+  <div class="login" :data-phase="phase" :style="motionStyle">
     <LoginVisual class="login__visual" :phase="phase" />
 
     <section class="login__form-side">
@@ -28,7 +28,7 @@
               @change="userError = ''"
             >
               <option value="" disabled>{{ LOGIN_UI.userPlaceholder }}</option>
-              <option v-for="user in PERMISSION_USERS" :key="user.id" :value="user.id">
+              <option v-for="user in loginUsers" :key="user.id" :value="user.id">
                 {{ user.name }} ·
                 {{
                   rolesOfUser(user)
@@ -42,11 +42,13 @@
           <p v-if="userError" id="login-user-error" class="login__error" role="alert">
             {{ userError }}
           </p>
-          <div v-if="selectedUser" class="login__roles">
-            <span class="login__roles-label">{{ LOGIN_UI.rolesLabel }}</span>
-            <span v-for="role in rolesOfUser(selectedUser)" :key="role.id" class="login__chip">
-              {{ role.name }}
-            </span>
+          <div class="login__roles" :aria-hidden="!selectedUser">
+            <template v-if="selectedUser">
+              <span class="login__roles-label">{{ LOGIN_UI.rolesLabel }}</span>
+              <span v-for="role in rolesOfUser(selectedUser)" :key="role.id" class="login__chip">
+                {{ role.name }}
+              </span>
+            </template>
           </div>
         </div>
 
@@ -70,7 +72,7 @@
           </p>
         </div>
 
-        <div class="login__field">
+        <div v-if="captchaEnabled" class="login__field">
           <label class="label" for="login-captcha">{{ form.captchaLabel }}</label>
           <div class="login__captcha">
             <input
@@ -116,13 +118,14 @@
         >
           <span class="login__submit-label">{{ LOGIN_UI.submit }}</span>
           <span class="login__orb" aria-hidden="true"></span>
+          <span class="login__ring" aria-hidden="true"></span>
           <svg
             class="login__check"
             viewBox="0 0 24 24"
             aria-hidden="true"
             @animationend="onCheckEnd"
           >
-            <path class="login__check-path" d="M5.5 12.8 10.2 17.5 18.5 7" />
+            <path class="login__check-path" pathLength="1" d="M5.5 12.8 10.2 17.5 18.5 7" />
           </svg>
         </button>
 
@@ -159,16 +162,23 @@ import {
 } from '@/composables/useAuth'
 import { LOGIN_UI } from '@/data/dashboard'
 import { LOGIN_FORM_UI, createCaptcha, isCaptchaMatch } from '@/data/login'
+import { isDemoCaptchaEnabled } from '@/data/console-settings'
 import type { LoginPhase } from '@/data/login'
-import { PERMISSION_USERS, USER_BY_ID, rolesOfUser } from '@/data/permissions'
+import { permissionUsers, getPermissionUser, rolesOfUser } from '@/data/permissions'
 import { ROUTE_NAME } from '@/router'
 
 defineOptions({ name: 'Login-View' })
 
 /** 三段表演的时长（毫秒）：收圆 → 节点连线 → 对勾；与 CSS 里的 --dur-* 同口径 */
 const MORPH_MS = 360
-const CONNECT_MS = 300
-const CONFIRM_MS = 340
+const CONNECT_MS = 425
+const CHECK_MS = 300
+const HOLD_MS = 150
+const motionStyle = {
+  '--dur-morph': MORPH_MS + 'ms',
+  '--dur-connect': CONNECT_MS + 'ms',
+  '--dur-check': CHECK_MS + 'ms',
+}
 
 const route = useRoute()
 const router = useRouter()
@@ -178,6 +188,7 @@ const form = LOGIN_FORM_UI
 const selectedUserId = ref('')
 const password = ref('')
 const captcha = ref('')
+const captchaEnabled = isDemoCaptchaEnabled()
 const challenge = ref(createCaptcha())
 const remember = ref(true)
 const userError = ref('')
@@ -198,7 +209,8 @@ const userSelectRef = ref<HTMLSelectElement | null>(null)
 const passwordRef = ref<HTMLInputElement | null>(null)
 const captchaRef = ref<HTMLInputElement | null>(null)
 
-const selectedUser = computed(() => USER_BY_ID.get(selectedUserId.value) ?? null)
+const loginUsers = computed(() => permissionUsers.value.filter((user) => user.status === 'enabled'))
+const selectedUser = computed(() => getPermissionUser(selectedUserId.value) ?? null)
 
 const statusText = computed(() => {
   if (statusError.value) return statusError.value
@@ -283,7 +295,7 @@ async function commitAndNavigate(): Promise<void> {
 function onCheckEnd(event: AnimationEvent): void {
   if (!(event.target instanceof Element)) return
   if (!event.target.classList.contains('login__check-path')) return
-  if (phase.value === 'confirmed') void commitAndNavigate()
+  if (phase.value === 'confirmed') later(() => void commitAndNavigate(), HOLD_MS)
 }
 
 /** 登录的统一出口：记下提交，按阶段推进（减动效直接落终态），最后回跳 redirect 或工作台 */
@@ -302,7 +314,7 @@ function startLogin(userId: string, rememberOption: boolean): void {
   phase.value = 'morphing'
   later(() => (phase.value = 'connecting'), MORPH_MS)
   later(() => (phase.value = 'confirmed'), MORPH_MS + CONNECT_MS)
-  later(() => void commitAndNavigate(), MORPH_MS + CONNECT_MS + CONFIRM_MS)
+  later(() => void commitAndNavigate(), MORPH_MS + CONNECT_MS + CHECK_MS + HOLD_MS + 90)
 }
 
 function onSubmit(): void {
@@ -322,12 +334,12 @@ function onSubmit(): void {
     passwordRef.value?.focus()
     return
   }
-  if (!filled) {
+  if (captchaEnabled && !filled) {
     captchaError.value = form.captchaRequired
     captchaRef.value?.focus()
     return
   }
-  if (!matched) {
+  if (captchaEnabled && !matched) {
     /* 错码后换一张：旧挑战作废，输入清空，提示写在换图之后 */
     refreshCaptcha()
     captchaError.value = form.captchaMismatch
@@ -340,11 +352,14 @@ function onSubmit(): void {
 
 /** 一键体验：默认演示用户直接进，不校验密码与验证码，动效与正式登录共用同一条序列 */
 function onQuickEntry(): void {
-  selectedUserId.value = DEMO_LOGIN_USER_ID
+  const demoUserId =
+    loginUsers.value.find((user) => user.id === DEMO_LOGIN_USER_ID)?.id ?? loginUsers.value[0]?.id
+  if (!demoUserId) return
+  selectedUserId.value = demoUserId
   userError.value = ''
   passwordError.value = ''
   captchaError.value = ''
-  startLogin(DEMO_LOGIN_USER_ID, remember.value)
+  startLogin(demoUserId, remember.value)
 }
 </script>
 
@@ -352,8 +367,7 @@ function onQuickEntry(): void {
 .login {
   --ease-out: cubic-bezier(0.2, 0.7, 0.3, 1);
   --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
-  --dur-morph: 0.36s;
-  --dur-check: 0.32s;
+  --dur-login-feedback: 0.18s;
   display: grid;
   grid-template-columns: 1.05fr 1fr;
   min-height: 100vh;
@@ -457,6 +471,7 @@ select.login__input {
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
+  min-height: 25px;
 }
 
 .login__roles-label {
@@ -580,18 +595,44 @@ select.login__input {
 .login__orb {
   position: absolute;
   inset: 0;
-  width: 18px;
-  height: 18px;
+  width: 24px;
+  height: 24px;
   margin: auto;
   border-radius: var(--r-pill);
-  background: var(--c-accent);
-  box-shadow: 0 0 0 6px var(--c-accent-soft);
+  background: radial-gradient(
+    circle at 38% 34%,
+    var(--c-on-dark),
+    var(--c-accent) 52%,
+    var(--c-accent-deep)
+  );
+  box-shadow: 0 0 15px var(--c-accent-deep);
   opacity: 0;
-  transition: opacity 0.2s var(--ease-out);
+  transform: scale(0.45);
+  transition:
+    opacity var(--dur-login-feedback) var(--ease-out),
+    transform var(--dur-morph) var(--ease-spring);
 }
 
 .login:is([data-phase='morphing'], [data-phase='connecting']) .login__orb {
   opacity: 1;
+  transform: scale(1);
+}
+
+.login[data-phase='connecting'] .login__orb {
+  transform: scale(0.72);
+}
+
+.login__ring {
+  position: absolute;
+  inset: 4px;
+  border: 1px solid var(--c-accent);
+  border-radius: var(--r-pill);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.login[data-phase='connecting'] .login__ring {
+  animation: login-wave var(--dur-connect) var(--ease-out) both;
 }
 
 .login__check {
@@ -610,9 +651,8 @@ select.login__input {
   stroke-width: 2.6;
   stroke-linecap: round;
   stroke-linejoin: round;
-  /* 路径全长约 20，dash 取 21 保证起点完全藏住 */
-  stroke-dasharray: 21;
-  stroke-dashoffset: 21;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
 }
 
 .login:is([data-phase='confirmed'], [data-phase='navigating']) .login__check {
@@ -620,7 +660,7 @@ select.login__input {
 }
 
 .login:is([data-phase='confirmed'], [data-phase='navigating']) .login__check-path {
-  animation: check-draw var(--dur-check) var(--ease-out) 0.04s both;
+  animation: check-draw var(--dur-check) var(--ease-out) both;
 }
 
 /*
@@ -689,11 +729,25 @@ select.login__input {
 
 @keyframes check-draw {
   from {
-    stroke-dashoffset: 21;
+    stroke-dashoffset: 1;
   }
 
   to {
     stroke-dashoffset: 0;
+  }
+}
+
+@keyframes login-wave {
+  0% {
+    opacity: 0;
+    transform: scale(0.62);
+  }
+  28% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.72);
   }
 }
 

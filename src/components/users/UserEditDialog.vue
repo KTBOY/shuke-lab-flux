@@ -45,6 +45,7 @@
               :aria-invalid="Boolean(errors.name)"
               :aria-describedby="errors.name ? 'user-edit-name-error' : undefined"
               autocomplete="off"
+              maxlength="60"
               @input="errors.name = undefined"
             />
             <p v-if="errors.name" id="user-edit-name-error" class="user-dialog__error">
@@ -92,6 +93,18 @@
             </div>
           </fieldset>
 
+          <label class="user-dialog__field">
+            <span class="user-dialog__label">{{ USER_MANAGEMENT_UI.positionLabel }}</span>
+            <select v-model="positionId" class="user-dialog__input">
+              <option value="">{{ USER_MANAGEMENT_UI.noPosition }}</option>
+              <option v-for="position in positions" :key="position.id" :value="position.id">
+                {{ position.name }} · {{ departmentNames.get(position.departmentId) }}
+              </option>
+            </select>
+          </label>
+
+          <p v-if="saveError" class="user-dialog__error" role="alert">{{ saveError }}</p>
+
           <footer class="user-dialog__foot">
             <button type="button" class="user-dialog__button" @click="emit('close')">
               {{ USER_MANAGEMENT_UI.cancel }}
@@ -108,9 +121,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onScopeDispose, onMounted, ref } from 'vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
-import type { PermissionRole, PermissionUserStatus } from '@/data/permissions'
+import type { PermissionPosition, PermissionRole, PermissionUserStatus } from '@/data/permissions'
+import { ORGANIZATION } from '@/data/org-departments'
 import { USER_MANAGEMENT_UI, validateUserForm } from '@/data/userManagement'
 import type { ManagedUser, UserFormErrors, UserFormValues } from '@/data/userManagement'
 
@@ -119,6 +133,8 @@ defineOptions({ name: 'Users-UserEditDialog' })
 interface Props {
   user: ManagedUser | null
   roles: PermissionRole[]
+  positions: PermissionPosition[]
+  saveError: string
 }
 
 const props = defineProps<Props>()
@@ -131,6 +147,8 @@ const emit = defineEmits<{
 const name = ref(props.user?.name ?? '')
 const roleIds = ref<string[]>([...(props.user?.roleIds ?? [])])
 const status = ref<PermissionUserStatus>(props.user?.status ?? 'enabled')
+const positionId = ref(props.user?.positionId ?? '')
+const departmentNames = new Map(ORGANIZATION.map((department) => [department.id, department.name]))
 const errors = ref<UserFormErrors>({})
 const nameInputRef = ref<HTMLInputElement | null>(null)
 const panelRef = ref<HTMLElement | null>(null)
@@ -150,7 +168,7 @@ onMounted(() => {
   void nextTick(() => nameInputRef.value?.focus())
 })
 
-onBeforeUnmount(() => {
+onScopeDispose(() => {
   document.removeEventListener('keydown', onGlobalKeydown)
   lastFocused?.focus?.()
   lastFocused = null
@@ -168,6 +186,7 @@ function onSubmit(): void {
     name: name.value,
     roleIds: [...roleIds.value],
     status: status.value,
+    positionId: positionId.value || null,
   }
   errors.value = validateUserForm(values)
   if (Object.keys(errors.value).length > 0) {

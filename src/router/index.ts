@@ -9,11 +9,14 @@ import type { RouteRecordRaw } from 'vue-router'
 import AppShell from '@/layouts/AppShell.vue'
 import FluxStudioView from '@/views/FluxStudioView.vue'
 import { guardVerdict, useAuth } from '@/composables/useAuth'
+import { ADMIN_PAGES } from '@/data/console-settings'
 
 /** 路由名收口在此，组件只引用常量，不散写字面量路径 */
 export const ROUTE_NAME = {
   dashboard: 'dashboard',
   workbench: 'workbench',
+  loginLogs: 'login-logs',
+  operationLogs: 'operation-logs',
   users: 'users',
   permissions: 'permissions',
   colorLab: 'color-lab',
@@ -50,10 +53,36 @@ const routes: RouteRecordRaw[] = [
         // 登录后的默认落点：与内容仪表盘并列的独立页面，路由名与路径都带 workbench
         path: 'dashboard/workbench',
         name: ROUTE_NAME.workbench,
-        meta: { requiresAuth: true },
+        meta: { requiresAuth: true, workbenchShell: true },
         // 工作台外壳、六张卡片与明细对话框只在点进去时才要下载
         component: () => import('@/views/WorkbenchView.vue'),
       },
+      {
+        path: 'login-logs',
+        name: ROUTE_NAME.loginLogs,
+        meta: { requiresAuth: true, workbenchShell: true },
+        component: () => import('@/views/AuditLogsView.vue'),
+        props: { kind: 'login' },
+      },
+      {
+        path: 'operation-logs',
+        name: ROUTE_NAME.operationLogs,
+        meta: { requiresAuth: true, workbenchShell: true },
+        component: () => import('@/views/AuditLogsView.vue'),
+        props: { kind: 'operation' },
+      },
+      ...ADMIN_PAGES.map(({ routeName }): RouteRecordRaw => ({
+        path: routeName,
+        name: routeName,
+        meta: { requiresAuth: true, workbenchShell: true },
+        component:
+          routeName === 'menus'
+            ? () => import('@/views/MenuManagementView.vue')
+            : routeName === 'departments' || routeName === 'positions'
+              ? () => import('@/views/OrganizationView.vue')
+              : () => import('@/views/ConsoleToolsView.vue'),
+        props: routeName === 'menus' ? false : { kind: routeName },
+      })),
       {
         path: 'users',
         name: ROUTE_NAME.users,

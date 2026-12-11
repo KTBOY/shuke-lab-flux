@@ -4,271 +4,374 @@
  * 点角色展开分支（连线生长 + 叶子弹簧入场），点用户触发光点沿「用户→角色→菜单」逐段追溯，右侧详情面板同步滑出
 -->
 <template>
-  <div class="star-map panel">
-    <!-- 左轨：用户列表，点选即追溯 -->
-    <div class="star-map__rail">
-      <div class="panel__head">
-        <h2 class="panel__title">{{ PERMISSION_MAP_UI.usersTitle }}</h2>
-        <span class="star-map__count tnum">{{ PERMISSION_STATS.userCount }}</span>
-      </div>
-
-      <ul class="star-map__users">
-        <li v-for="user in PERMISSION_USERS" :key="user.id">
-          <button
-            type="button"
-            class="star-map__user"
-            :class="{ 'is-active': selectedUserId === user.id }"
-            :aria-pressed="selectedUserId === user.id"
-            @click="selectUser(user)"
-          >
-            <span class="star-map__avatar" aria-hidden="true">{{ user.name.slice(0, 1) }}</span>
-            <span class="star-map__user-meta">
-              <strong class="star-map__user-name">{{ user.name }}</strong>
-              <span class="star-map__user-title">{{ user.title }}</span>
-              <span class="star-map__user-roles">
-                {{
-                  rolesOfUser(user)
-                    .map((role) => role.name)
-                    .join(' · ')
-                }}
-              </span>
-            </span>
+  <div
+    class="star-map"
+    :class="{ 'star-map--focused': selected, 'star-map--branched': activeRoleId }"
+  >
+    <header class="star-map__toolbar">
+      <div class="star-map__actions">
+        <details
+          ref="userPicker"
+          class="star-map__picker"
+          @keydown.esc.stop.prevent="closeUserPicker(true)"
+          @focusout="onPickerFocusOut"
+        >
+          <summary ref="userSummary" class="star-map__control">
+            <AppIcon name="user" :size="15" />
+            <span>{{ selectedUser?.name ?? PERMISSION_MAP_UI.usersTitle }}</span>
+            <span v-if="!selectedUser" class="star-map__count tnum">{{
+              PERMISSION_STATS.userCount
+            }}</span>
+            <AppIcon name="chevron-down" :size="12" />
+          </summary>
+          <div class="star-map__picker-menu">
+            <p class="star-map__picker-hint">{{ PERMISSION_MAP_UI.usersHint }}</p>
+            <ul class="star-map__users">
+              <li v-for="user in permissionUsers" :key="user.id">
+                <button
+                  type="button"
+                  class="star-map__user"
+                  :aria-pressed="selectedUser?.id === user.id"
+                  @click="pickUser(user)"
+                >
+                  <span class="star-map__avatar" aria-hidden="true">{{
+                    user.name.slice(0, 1)
+                  }}</span>
+                  <span class="star-map__user-meta">
+                    <strong>{{ user.name }}</strong>
+                    <span>{{
+                      rolesOfUser(user)
+                        .map((role) => role.name)
+                        .join(' · ')
+                    }}</span>
+                  </span>
+                </button>
+              </li>
+            </ul>
+          </div>
+        </details>
+        <template v-if="selectedUser">
+          <button type="button" class="star-map__control" @click="replayTrace">
+            {{ PERMISSION_DIRECTORY_UI.replay }}
           </button>
-        </li>
-      </ul>
-
-      <p class="star-map__hint">{{ PERMISSION_MAP_UI.usersHint }}</p>
-    </div>
-
-    <!-- 中区：星图画布 -->
-    <div class="star-map__stage">
-      <svg
-        class="star-map__svg"
-        viewBox="0 0 980 700"
-        role="img"
-        :aria-label="PERMISSION_MAP_UI.mapAriaLabel"
-      >
-        <!-- 主节点 → 角色连线（追溯时点亮） -->
-        <path
-          v-for="node in roleNodes"
-          :key="`edge-${node.role.id}`"
-          :ref="registerPath(`role-edge-${node.role.id}`)"
-          class="star-map__edge"
-          :class="{ 'is-hot': tracedRoleId === node.role.id }"
-          :d="node.edgeD"
-        />
-
-        <!-- 角色 → 菜单叶子连线：dash 生长，展开时从角色处长出 -->
-        <path
-          v-for="leaf in leafNodes"
-          :key="`leaf-edge-${leaf.role.id}-${leaf.menu.id}`"
-          :ref="registerPath(`leaf-edge-${leaf.role.id}-${leaf.menu.id}`)"
-          class="star-map__leaf-edge"
-          :class="{
-            'is-open': expandedRoleIds.has(leaf.role.id),
-            'is-hot': tracedLeafIds.has(`${leaf.role.id}-${leaf.menu.id}`),
-          }"
-          :d="leaf.edgeD"
-          pathLength="1"
-        />
-
-        <!-- 三个主节点：刻度环 + 计数 -->
-        <g
-          v-for="(hub, hubIndex) in hubs"
-          :key="hub.key"
-          :transform="`translate(${hub.pos.x} ${hub.pos.y})`"
-        >
-          <g
-            class="star-map__pop"
-            :style="{ animationDelay: `${0.05 + hubIndex * 0.09}s` }"
-            role="button"
-            tabindex="0"
-            :aria-label="`${hub.name}主节点，共 ${hub.count} 项`"
-            @click="selectHub(hub.key)"
-            @keydown.enter.prevent="selectHub(hub.key)"
-            @keydown.space.prevent="selectHub(hub.key)"
-          >
-            <line
-              v-for="(tick, tickIndex) in ticks"
-              :key="tickIndex"
-              class="star-map__tick"
-              :class="{ 'is-major': tick.major }"
-              :x1="tick.x1"
-              :y1="tick.y1"
-              :x2="tick.x2"
-              :y2="tick.y2"
-            />
-            <circle
-              class="star-map__hub-face"
-              :class="{
-                'is-dark': hub.dark,
-                'is-selected': selected.kind === 'hub' && selected.id === hub.key,
-              }"
-              r="46"
-            />
-            <text class="star-map__hub-count" :class="{ 'is-dark': hub.dark }" y="-3">
-              {{ hub.count }}
-            </text>
-            <text class="star-map__hub-name" :class="{ 'is-dark': hub.dark }" y="17">
-              {{ hub.name }}
-            </text>
-          </g>
-        </g>
-
-        <!-- 角色节点：环绕角色主节点排布 -->
-        <g
-          v-for="(node, nodeIndex) in roleNodes"
-          :key="node.role.id"
-          :transform="`translate(${node.pos.x} ${node.pos.y})`"
-        >
-          <g
-            class="star-map__pop"
-            :style="{ animationDelay: `${0.3 + nodeIndex * 0.07}s` }"
-            role="button"
-            tabindex="0"
-            :aria-label="`角色 ${node.role.name}，${node.role.menuIds.length} 个菜单，点击展开或收起`"
-            :aria-expanded="expandedRoleIds.has(node.role.id)"
-            @click="selectRole(node.role, true)"
-            @keydown.enter.prevent="selectRole(node.role, true)"
-            @keydown.space.prevent="selectRole(node.role, true)"
-          >
-            <circle
-              class="star-map__role-halo"
-              :class="{ 'is-on': selected.kind === 'role' && selected.id === node.role.id }"
-              r="37"
-            />
-            <circle
-              class="star-map__role-face"
-              :class="{
-                'is-open': expandedRoleIds.has(node.role.id),
-                'is-selected': selected.kind === 'role' && selected.id === node.role.id,
-              }"
-              r="30"
-            />
-            <text class="star-map__role-count">{{ node.role.menuIds.length }}</text>
-            <text class="star-map__role-unit" y="14">{{ PERMISSION_MAP_UI.roleMenuCount }}</text>
-            <text class="star-map__role-name" y="50">{{ node.role.name }}</text>
-          </g>
-        </g>
-
-        <!-- 菜单叶子：常驻挂载，靠类开关弹簧显隐，避免挂撤造成跳变 -->
-        <g
-          v-for="leaf in leafNodes"
-          :key="`leaf-${leaf.role.id}-${leaf.menu.id}`"
-          :transform="`translate(${leaf.pos.x} ${leaf.pos.y})`"
-        >
-          <g
-            class="star-map__leaf"
-            :class="{
-              'is-open': expandedRoleIds.has(leaf.role.id),
-              'is-traced': tracedLeafIds.has(`${leaf.role.id}-${leaf.menu.id}`),
-              'is-selected': selected.kind === 'menu' && selected.id === leaf.menu.id,
-            }"
-            :style="{ transitionDelay: `${leaf.index * 0.035}s` }"
-            role="button"
-            tabindex="0"
-            :aria-label="`菜单 ${leaf.menu.name}，经角色 ${leaf.roleName} 授权`"
-            @click="selectMenu(leaf.menu, leaf.role.id)"
-            @keydown.enter.prevent="selectMenu(leaf.menu, leaf.role.id)"
-            @keydown.space.prevent="selectMenu(leaf.menu, leaf.role.id)"
-          >
-            <circle class="star-map__leaf-face" r="13" />
-            <text class="star-map__leaf-name" y="28">{{ leaf.menu.name }}</text>
-          </g>
-        </g>
-
-        <!-- 追溯光点：位置由 rAF 沿真实 path 逐段写入 -->
-        <g
-          v-if="dotPos"
-          class="star-map__dot"
-          :class="{ 'is-on': dotVisible }"
-          :transform="`translate(${dotPos.x} ${dotPos.y})`"
-          aria-hidden="true"
-        >
-          <circle class="star-map__dot-halo" r="11" />
-          <circle class="star-map__dot-core" r="5.5" />
-        </g>
-      </svg>
-
-      <ul class="star-map__legend">
-        <li>
-          <span class="star-map__swatch star-map__swatch--hub"></span
-          >{{ PERMISSION_MAP_UI.legendHub }}
-        </li>
-        <li>
-          <span class="star-map__swatch star-map__swatch--role"></span
-          >{{ PERMISSION_MAP_UI.legendRole }}
-        </li>
-        <li>
-          <span class="star-map__swatch star-map__swatch--menu"></span
-          >{{ PERMISSION_MAP_UI.legendMenu }}
-        </li>
-      </ul>
-    </div>
-
-    <!-- 右轨：详情面板，选中变化时以 key 重挂触发滑入 -->
-    <aside :key="detailKey" class="star-map__detail" aria-live="polite">
-      <p class="star-map__crumbs">
-        <template v-for="(crumb, crumbIndex) in detail.breadcrumb" :key="crumbIndex">
-          <span v-if="crumbIndex > 0" class="star-map__crumb-sep" aria-hidden="true">›</span>
-          <span :class="{ 'is-current': crumbIndex === detail.breadcrumb.length - 1 }">{{
-            crumb
-          }}</span>
+          <button type="button" class="star-map__control" @click="toggleTrace">
+            {{ tracePaused ? PERMISSION_DIRECTORY_UI.resume : PERMISSION_DIRECTORY_UI.pause }}
+          </button>
         </template>
-      </p>
-
-      <div class="star-map__detail-head">
-        <span class="star-map__kind">{{ detail.kindLabel }}</span>
-        <h2 class="star-map__detail-title">{{ detail.title }}</h2>
       </div>
-      <p class="star-map__detail-desc">{{ detail.desc }}</p>
+      <button
+        v-if="selected"
+        type="button"
+        class="star-map__control star-map__reset"
+        @click="resetOverview(true)"
+      >
+        {{ PERMISSION_MAP_UI.resetOverview }}
+      </button>
+      <p v-else class="star-map__hint">{{ PERMISSION_MAP_UI.overviewHint }}</p>
+    </header>
 
-      <dl class="star-map__rows">
-        <div v-for="row in detail.rows" :key="row.label" class="star-map__row">
-          <dt>{{ row.label }}</dt>
-          <dd class="tnum">{{ row.value }}</dd>
-        </div>
-      </dl>
+    <div class="star-map__workspace">
+      <div class="star-map__stage">
+        <svg
+          class="star-map__svg"
+          ref="mapCanvas"
+          viewBox="0 0 980 700"
+          role="group"
+          :aria-label="PERMISSION_MAP_UI.mapAriaLabel"
+        >
+          <defs>
+            <radialGradient id="flux-star-halo">
+              <stop class="star-map__glow-stop" offset="0%" />
+              <stop class="star-map__glow-stop" offset="100%" stop-opacity="0" />
+            </radialGradient>
+            <radialGradient id="flux-star-center" cx="35%" cy="24%" r="78%">
+              <stop class="star-map__core-light" offset="0%" />
+              <stop class="star-map__core-shade" offset="100%" />
+            </radialGradient>
+          </defs>
+          <g class="star-map__orbits" aria-hidden="true">
+            <ellipse cx="470" cy="350" rx="95" ry="101" />
+            <ellipse cx="470" cy="350" rx="172" ry="198" />
+            <ellipse cx="470" cy="350" rx="250" ry="251" />
+            <ellipse cx="470" cy="350" rx="302" ry="294" />
+          </g>
+          <path
+            ref="userTrail"
+            class="star-map__edge"
+            :class="{ 'is-hot': tracedRoleId }"
+            d="M104 350 Q290 326 470 350"
+          />
+          <path class="star-map__edge" d="M470 350 Q675 374 876 350" />
+          <!-- 主节点 → 角色连线（追溯时点亮） -->
+          <path
+            v-for="node in roleNodes"
+            :key="`edge-${node.role.id}`"
+            :ref="registerPath(`role-edge-${node.role.id}`)"
+            class="star-map__edge star-map__edge--role"
+            :class="{ 'is-hot': activeRoleId === node.role.id }"
+            :d="node.edgeD"
+          />
 
-      <div v-for="group in detail.groups" :key="group.label" class="star-map__group">
-        <h3 class="star-map__group-label">{{ group.label }}</h3>
-        <div class="star-map__chips">
-          <button
-            v-for="chip in group.chips"
-            :key="chip.key"
-            type="button"
-            class="star-map__chip"
-            @click="onChipClick(chip)"
+          <!-- 角色 → 菜单叶子连线：dash 生长，展开时从角色处长出 -->
+          <path
+            v-for="leaf in leafNodes"
+            :key="`leaf-edge-${leaf.role.id}-${leaf.menu.id}`"
+            :ref="registerPath(`leaf-edge-${leaf.role.id}-${leaf.menu.id}`)"
+            class="star-map__leaf-edge"
+            :class="{
+              'is-open': activeRoleId === leaf.role.id,
+              'is-hot': tracedLeafIds.has(`${leaf.role.id}-${leaf.menu.id}`),
+            }"
+            :d="leaf.edgeD"
+            :style="{ '--leaf-delay': leaf.index * 18 + 'ms' }"
+            pathLength="1"
+          />
+
+          <!-- 三个主节点：刻度环 + 计数 -->
+          <g
+            v-for="(hub, hubIndex) in hubs"
+            :key="hub.key"
+            :transform="`translate(${hub.pos.x} ${hub.pos.y})`"
           >
-            {{ chip.label }}
-          </button>
-        </div>
+            <g
+              class="star-map__pop"
+              :style="{ animationDelay: `${0.05 + hubIndex * 0.09}s` }"
+              role="button"
+              tabindex="0"
+              :aria-label="`${hub.name}主节点，共 ${hub.count} 项`"
+              :aria-pressed="selected?.kind === 'hub' && selected.id === hub.key"
+              @click="selectHub(hub.key, $event)"
+              @keydown.enter.prevent="selectHub(hub.key, $event)"
+              @keydown.space.prevent="selectHub(hub.key, $event)"
+            >
+              <circle
+                class="star-map__hub-glow"
+                r="82"
+                fill="url(#flux-star-halo)"
+                aria-hidden="true"
+              />
+              <line
+                v-for="(tick, tickIndex) in ticks"
+                :key="tickIndex"
+                class="star-map__tick"
+                :class="{ 'is-major': tick.major }"
+                :x1="tick.x1"
+                :y1="tick.y1"
+                :x2="tick.x2"
+                :y2="tick.y2"
+              />
+              <circle
+                class="star-map__hub-face"
+                :class="{
+                  'star-map__hub-face--primary': hub.primary,
+                  'is-selected': selected?.kind === 'hub' && selected.id === hub.key,
+                }"
+                :r="hub.primary ? 50 : 44"
+              />
+              <text class="star-map__hub-count" y="-3">
+                {{ hub.count }}
+              </text>
+              <text class="star-map__hub-name" y="19">
+                {{ hub.name }}
+              </text>
+            </g>
+          </g>
+
+          <!-- 角色节点：环绕角色主节点排布 -->
+          <g
+            v-for="(node, nodeIndex) in roleNodes"
+            :key="node.role.id"
+            :transform="`translate(${node.pos.x} ${node.pos.y})`"
+          >
+            <g
+              class="star-map__pop"
+              :style="{ animationDelay: `${0.3 + nodeIndex * 0.07}s` }"
+              role="button"
+              tabindex="0"
+              :aria-label="`角色 ${node.role.name}，${node.role.menuIds.length} 个菜单，点击展开或收起`"
+              :aria-expanded="activeRoleId === node.role.id"
+              @click="selectRole(node.role, $event)"
+              @keydown.enter.prevent="selectRole(node.role, $event)"
+              @keydown.space.prevent="selectRole(node.role, $event)"
+            >
+              <circle
+                class="star-map__role-halo"
+                :class="{ 'is-on': activeRoleId === node.role.id }"
+                r="37"
+              />
+              <circle
+                class="star-map__role-face"
+                :class="{
+                  'is-open': activeRoleId === node.role.id,
+                  'is-selected': activeRoleId === node.role.id,
+                }"
+                r="30"
+              />
+              <text class="star-map__role-count">{{ node.role.menuIds.length }}</text>
+              <text class="star-map__role-unit" y="14">{{ PERMISSION_MAP_UI.roleMenuCount }}</text>
+              <text class="star-map__role-name" y="50">{{ node.role.name }}</text>
+            </g>
+          </g>
+
+          <!-- 菜单叶子：常驻挂载，靠类开关弹簧显隐，避免挂撤造成跳变 -->
+          <g
+            v-for="leaf in leafNodes"
+            :key="`leaf-${leaf.role.id}-${leaf.menu.id}`"
+            :transform="`translate(${leaf.pos.x} ${leaf.pos.y})`"
+          >
+            <g
+              class="star-map__leaf"
+              :class="{
+                'is-open': activeRoleId === leaf.role.id,
+                'is-traced': tracedLeafIds.has(`${leaf.role.id}-${leaf.menu.id}`),
+                'is-selected': selected?.kind === 'menu' && selected.id === leaf.menu.id,
+              }"
+              :style="{
+                '--leaf-delay': 45 + leaf.index * 18 + 'ms',
+                '--leaf-x': leaf.offsetX + 'px',
+                '--leaf-y': leaf.offsetY + 'px',
+              }"
+              role="button"
+              :tabindex="activeRoleId === leaf.role.id ? 0 : -1"
+              :aria-hidden="activeRoleId !== leaf.role.id"
+              :aria-label="`菜单 ${leaf.menu.name}，经角色 ${leaf.roleName} 授权`"
+              :aria-pressed="selected?.kind === 'menu' && selected.id === leaf.menu.id"
+              @click="selectMenu(leaf.menu, leaf.role.id)"
+              @keydown.enter.prevent="selectMenu(leaf.menu, leaf.role.id)"
+              @keydown.space.prevent="selectMenu(leaf.menu, leaf.role.id)"
+            >
+              <title>{{ leaf.menu.name }}</title>
+              <circle class="star-map__leaf-face" r="11" />
+              <circle class="star-map__leaf-core" r="2.5" />
+              <text class="star-map__leaf-name" y="28">{{ leaf.menu.name }}</text>
+            </g>
+          </g>
+
+          <!-- 追溯光点：位置由 rAF 沿真实 path 逐段写入 -->
+          <g
+            v-if="dotPos"
+            class="star-map__dot"
+            :class="{ 'is-on': dotVisible }"
+            :transform="`translate(${dotPos.x} ${dotPos.y})`"
+            aria-hidden="true"
+          >
+            <circle class="star-map__dot-halo" r="11" />
+            <circle class="star-map__dot-core" r="5.5" />
+          </g>
+        </svg>
       </div>
-    </aside>
+
+      <aside
+        class="star-map__detail"
+        :aria-label="selected ? detail?.title : undefined"
+        :aria-hidden="!selected"
+        :inert="!selected"
+      >
+        <div v-if="detail" class="star-map__detail-inner">
+          <button
+            type="button"
+            class="star-map__close"
+            :aria-label="PERMISSION_MAP_UI.closeDetail"
+            @click="resetOverview(true)"
+          >
+            <span aria-hidden="true">×</span>
+          </button>
+          <p class="star-map__crumbs">
+            <template v-for="(crumb, crumbIndex) in detail.breadcrumb" :key="crumbIndex">
+              <span v-if="crumbIndex > 0" class="star-map__crumb-sep" aria-hidden="true">›</span>
+              <span :class="{ 'is-current': crumbIndex === detail.breadcrumb.length - 1 }">{{
+                crumb
+              }}</span>
+            </template>
+          </p>
+
+          <div class="star-map__detail-head">
+            <span class="star-map__kind">{{ detail.kindLabel }}</span>
+            <h2 ref="detailTitle" class="star-map__detail-title" tabindex="-1" aria-live="polite">
+              {{ detail.title }}
+            </h2>
+          </div>
+          <p class="star-map__detail-desc">{{ detail.desc }}</p>
+
+          <dl class="star-map__rows">
+            <div v-for="row in detail.rows" :key="row.label" class="star-map__row">
+              <dt>{{ row.label }}</dt>
+              <dd class="tnum">{{ row.value }}</dd>
+            </div>
+          </dl>
+
+          <div v-for="group in detail.groups" :key="group.label" class="star-map__group">
+            <h3 class="star-map__group-label">{{ group.label }}</h3>
+            <div class="star-map__chips">
+              <button
+                v-for="chip in group.chips"
+                :key="chip.key"
+                type="button"
+                class="star-map__chip"
+                @click="onChipClick(chip)"
+              >
+                {{ chip.label }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <ul class="star-map__legend">
+      <li>
+        <span class="star-map__swatch star-map__swatch--hub"></span
+        >{{ PERMISSION_MAP_UI.legendHub }}
+      </li>
+      <li>
+        <span class="star-map__swatch star-map__swatch--role"></span
+        >{{ PERMISSION_MAP_UI.legendRole }}
+      </li>
+      <li>
+        <span class="star-map__swatch star-map__swatch--menu"></span
+        >{{ PERMISSION_MAP_UI.legendMenu }}
+      </li>
+    </ul>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onScopeDispose, ref } from 'vue'
+import { computed, nextTick, onScopeDispose, ref, useTemplateRef, watch } from 'vue'
 import type { ComponentPublicInstance } from 'vue'
+import AppIcon from '@/components/ui/AppIcon.vue'
 import {
   MENU_BY_ID,
   PERMISSION_KIND_LABEL,
+  PERMISSION_DIRECTORY_UI,
   PERMISSION_MAP_UI,
   PERMISSION_MENUS,
-  PERMISSION_ROLES,
+  permissionRoles,
   PERMISSION_STATS,
-  PERMISSION_USERS,
-  ROLE_BY_ID,
+  permissionUsers,
+  getPermissionRole,
+  getPermissionUser,
   menusOfRole,
   menusOfUser,
   rolesOfUser,
   rolesWithMenu,
   usersOfRole,
 } from '@/data/permissions'
-import type { PermissionMenu, PermissionRole, PermissionUser } from '@/data/permissions'
+import type {
+  PermissionMenu,
+  PermissionNodeKind,
+  PermissionRole,
+  PermissionUser,
+} from '@/data/permissions'
 
 defineOptions({ name: 'Permissions-PermissionStarMap' })
+
+interface Props {
+  focusKind?: PermissionNodeKind
+  focusId?: string
+}
+
+const props = defineProps<Props>()
+const emit = defineEmits<{ reset: [] }>()
 
 /* ---------------- 几何（SVG 坐标系 980×700，全部布局现算，不写死节点位置表） ---------------- */
 interface Point {
@@ -289,7 +392,7 @@ interface HubNode {
   name: string
   count: number
   pos: Point
-  dark?: boolean
+  primary?: boolean
 }
 
 interface RoleNode {
@@ -304,6 +407,8 @@ interface LeafNode {
   roleId: string
   roleName: string
   pos: Point
+  offsetX: number
+  offsetY: number
   edgeD: string
   /** 同角色内的序号，叶子入场错峰用 */
   index: number
@@ -324,29 +429,27 @@ const LEAF_RING_SIZE = 8
 const LEAF_RING_RADIUS = 102
 const LEAF_RING_GAP = 48
 
-const HUBS: HubNode[] = [
+const hubs = computed<HubNode[]>(() => [
   {
     key: 'users',
     name: PERMISSION_KIND_LABEL.user,
     count: PERMISSION_STATS.userCount,
-    pos: { x: 128, y: 350 },
+    pos: { x: 104, y: 350 },
   },
   {
     key: 'roles',
     name: PERMISSION_KIND_LABEL.role,
     count: PERMISSION_STATS.roleCount,
     pos: CENTER,
-    dark: true,
+    primary: true,
   },
   {
     key: 'menus',
     name: PERMISSION_KIND_LABEL.menu,
     count: PERMISSION_STATS.menuCount,
-    pos: { x: 852, y: 350 },
+    pos: { x: 876, y: 350 },
   },
-]
-
-const hubs = HUBS
+])
 
 /** 刻度环：60 根刻度（每 6° 一根），每 30° 一根长刻度，绕主节点圆周排布 */
 const ticks: Tick[] = Array.from({ length: 60 }, (_, i) => {
@@ -383,9 +486,20 @@ function orbitPoint(angleDeg: number): Point {
   }
 }
 
+const roleAngles = computed(() => {
+  const roles = permissionRoles.value
+  const original = roles.length <= 6 && roles.every((role) => ROLE_ANGLE[role.id] !== undefined)
+  return new Map(
+    roles.map((role, index) => [
+      role.id,
+      original ? ROLE_ANGLE[role.id] : -30 + (index * 360) / roles.length,
+    ]),
+  )
+})
+
 const roleNodes = computed<RoleNode[]>(() =>
-  PERMISSION_ROLES.map((role) => {
-    const pos = orbitPoint(ROLE_ANGLE[role.id] ?? 0)
+  permissionRoles.value.map((role) => {
+    const pos = orbitPoint(roleAngles.value.get(role.id) ?? 0)
     return { role, pos, edgeD: quadPath(CENTER, pos, 14) }
   }),
 )
@@ -402,10 +516,10 @@ const rolePosById = computed(() => {
  */
 const leafNodes = computed<LeafNode[]>(() => {
   const leaves: LeafNode[] = []
-  PERMISSION_ROLES.forEach((role) => {
+  permissionRoles.value.forEach((role) => {
     const rolePos = rolePosById.value.get(role.id)
     if (!rolePos) return
-    const outward = ROLE_ANGLE[role.id] ?? 0
+    const outward = roleAngles.value.get(role.id) ?? 0
     const menus = menusOfRole(role)
     menus.forEach((menu, index) => {
       const ring = Math.floor(index / LEAF_RING_SIZE)
@@ -427,6 +541,8 @@ const leafNodes = computed<LeafNode[]>(() => {
         roleId: role.id,
         roleName: role.name,
         pos,
+        offsetX: rolePos.x - pos.x,
+        offsetY: rolePos.y - pos.y,
         edgeD: quadPath(rolePos, pos, 6),
         index,
       })
@@ -441,38 +557,78 @@ interface Selection {
   id: string
 }
 
-const selected = ref<Selection>({ kind: 'role', id: 'system' })
-const expandedRoleIds = ref<ReadonlySet<string>>(new Set(['system']))
-const selectedUserId = ref<string | null>(null)
-/** 菜单详情的面包屑上下文：最近一次点开的角色 */
-const contextRoleId = ref<string | null>('system')
+const selected = ref<Selection | null>(null)
+const activeRoleId = ref<string | null>(null)
+const selectedUser = computed(() => {
+  const node = selected.value
+  return node?.kind === 'user' ? getPermissionUser(node.id) : undefined
+})
 
-function toggleExpanded(roleId: string): void {
-  const next = new Set(expandedRoleIds.value)
-  if (next.has(roleId)) next.delete(roleId)
-  else next.add(roleId)
-  expandedRoleIds.value = next
+const userPicker = useTemplateRef<HTMLDetailsElement>('userPicker')
+const userSummary = useTemplateRef<HTMLElement>('userSummary')
+const mapCanvas = useTemplateRef<SVGSVGElement>('mapCanvas')
+const detailTitle = useTemplateRef<HTMLHeadingElement>('detailTitle')
+let selectionTrigger: Element | null = null
+
+function closeUserPicker(restoreFocus = false): void {
+  if (!userPicker.value?.open) return
+  userPicker.value.open = false
+  if (restoreFocus) userSummary.value?.focus()
 }
 
-function ensureExpanded(roleId: string): void {
-  if (expandedRoleIds.value.has(roleId)) return
-  expandedRoleIds.value = new Set([...expandedRoleIds.value, roleId])
+function onPickerFocusOut(event: FocusEvent): void {
+  if (event.relatedTarget instanceof Node && !userPicker.value?.contains(event.relatedTarget)) {
+    closeUserPicker()
+  }
 }
 
-function selectHub(key: string): void {
+function pickUser(user: PermissionUser): void {
+  selectionTrigger = userSummary.value
+  closeUserPicker(true)
+  selectUser(user)
+}
+
+function resetOverview(restoreFocus = false): void {
+  stopTrace()
+  selected.value = null
+  activeRoleId.value = null
+  if (restoreFocus) {
+    const trigger = selectionTrigger?.isConnected
+      ? selectionTrigger
+      : mapCanvas.value?.querySelector<SVGElement>('.star-map__pop')
+    if (trigger instanceof HTMLElement || trigger instanceof SVGElement) trigger.focus()
+    emit('reset')
+  }
+  selectionTrigger = null
+}
+
+function selectHub(key: string, event: Event): void {
+  closeUserPicker()
+  selectionTrigger = event.currentTarget as Element
+  stopTrace()
+  activeRoleId.value = null
   selected.value = { kind: 'hub', id: key }
 }
 
-function selectRole(role: PermissionRole, toggle: boolean): void {
+function selectRole(role: PermissionRole, event?: Event): void {
+  if (event) {
+    closeUserPicker()
+    selectionTrigger = event.currentTarget as Element
+    if (selected.value?.kind === 'role' && activeRoleId.value === role.id) {
+      resetOverview(true)
+      return
+    }
+  }
+  stopTrace()
+  activeRoleId.value = role.id
   selected.value = { kind: 'role', id: role.id }
-  contextRoleId.value = role.id
-  if (toggle) toggleExpanded(role.id)
-  else ensureExpanded(role.id)
 }
 
 function selectMenu(menu: PermissionMenu, roleId: string | null): void {
+  closeUserPicker()
+  stopTrace()
+  activeRoleId.value = roleId
   selected.value = { kind: 'menu', id: menu.id }
-  if (roleId) contextRoleId.value = roleId
 }
 
 /* ---------------- 光点追溯 ---------------- */
@@ -480,10 +636,13 @@ const dotPos = ref<Point | null>(null)
 const dotVisible = ref(false)
 const tracedRoleId = ref<string | null>(null)
 const tracedLeafIds = ref<ReadonlySet<string>>(new Set())
+const tracePaused = ref(false)
+const userTrail = useTemplateRef<SVGPathElement>('userTrail')
 
 const pathEls = new Map<string, SVGPathElement>()
 let traceToken = 0
 let rafId = 0
+let cancelStep: (() => void) | null = null
 
 function registerPath(key: string): (el: Element | ComponentPublicInstance | null) => void {
   return (el) => {
@@ -493,18 +652,32 @@ function registerPath(key: string): (el: Element | ComponentPublicInstance | nul
 }
 
 function wait(ms: number): Promise<void> {
-  return new Promise((resolve) => window.setTimeout(resolve, ms))
+  return new Promise((resolve) => {
+    const timeout = window.setTimeout(finish, ms)
+    function finish(): void {
+      window.clearTimeout(timeout)
+      cancelStep = null
+      resolve()
+    }
+    cancelStep = finish
+  })
 }
 
 /** 让光点沿一条真实 path 走完：时长随时长按速度现算，长线慢、短线快 */
 function animateAlong(path: SVGPathElement, token: number): Promise<void> {
   return new Promise((resolve) => {
     const total = path.getTotalLength()
-    const duration = Math.min(850, Math.max(220, total / 0.55))
+    const duration = Math.min(480, Math.max(100, total / 0.95))
     let start: number | null = null
+    function finish(): void {
+      cancelAnimationFrame(rafId)
+      cancelStep = null
+      resolve()
+    }
+    cancelStep = finish
     const step = (now: number): void => {
       if (token !== traceToken) {
-        resolve()
+        finish()
         return
       }
       if (start === null) start = now
@@ -513,7 +686,7 @@ function animateAlong(path: SVGPathElement, token: number): Promise<void> {
       const point = path.getPointAtLength(total * eased)
       dotPos.value = { x: point.x, y: point.y }
       if (raw >= 1) {
-        resolve()
+        finish()
         return
       }
       rafId = requestAnimationFrame(step)
@@ -522,14 +695,22 @@ function animateAlong(path: SVGPathElement, token: number): Promise<void> {
   })
 }
 
-async function runTrace(user: PermissionUser): Promise<void> {
-  const role = rolesOfUser(user)[0]
-  if (!role) return
-  const token = ++traceToken
-  tracedRoleId.value = role.id
+function stopTrace(): void {
+  traceToken++
+  cancelStep?.()
+  tracedRoleId.value = null
   tracedLeafIds.value = new Set()
-  ensureExpanded(role.id)
-  contextRoleId.value = role.id
+  dotVisible.value = false
+  dotPos.value = null
+}
+
+async function runTrace(user: PermissionUser): Promise<void> {
+  stopTrace()
+  const token = traceToken
+  const role = rolesOfUser(user)[0]
+  tracedRoleId.value = role?.id ?? null
+  activeRoleId.value = tracedRoleId.value
+  if (!role) return
   await nextTick()
   if (token !== traceToken) return
 
@@ -537,7 +718,7 @@ async function runTrace(user: PermissionUser): Promise<void> {
   if (!hubPath) return
 
   /* 减动效偏好下不逐段播放，直接把整条链路点亮落位 */
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (tracePaused.value || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     const menus = menusOfRole(role)
     tracedLeafIds.value = new Set(menus.map((menu) => `${role.id}-${menu.id}`))
     const lastPath = pathEls.get(`leaf-edge-${role.id}-${menus[menus.length - 1]?.id}`)
@@ -549,7 +730,10 @@ async function runTrace(user: PermissionUser): Promise<void> {
     return
   }
 
+  dotPos.value = hubs.value[0]!.pos
   dotVisible.value = true
+  if (userTrail.value) await animateAlong(userTrail.value, token)
+  if (token !== traceToken) return
   await animateAlong(hubPath, token)
   for (const menu of menusOfRole(role)) {
     if (token !== traceToken) return
@@ -560,19 +744,52 @@ async function runTrace(user: PermissionUser): Promise<void> {
     tracedLeafIds.value = new Set([...tracedLeafIds.value, `${role.id}-${menu.id}`])
     await wait(60)
   }
-  await wait(500)
+  if (token !== traceToken) return
+  await wait(440)
   if (token === traceToken) dotVisible.value = false
 }
 
 function selectUser(user: PermissionUser): void {
-  selectedUserId.value = user.id
   selected.value = { kind: 'user', id: user.id }
   void runTrace(user)
 }
 
+function replayTrace(): void {
+  const user = selectedUser.value
+  if (user) void runTrace(user)
+}
+
+function toggleTrace(): void {
+  tracePaused.value = !tracePaused.value
+  replayTrace()
+}
+
+watch(
+  () => [props.focusKind, props.focusId] as const,
+  ([kind, id], previous) => {
+    if (!id) {
+      if (previous?.[1]) resetOverview()
+      return
+    }
+    selectionTrigger = null
+    if (kind === 'user') {
+      const user = getPermissionUser(id)
+      if (user) selectUser(user)
+    } else if (kind === 'role') {
+      const role = getPermissionRole(id)
+      if (role) selectRole(role)
+    } else if (kind === 'menu') {
+      const menu = MENU_BY_ID.get(id)
+      const role = rolesWithMenu(id)[0]
+      if (menu) selectMenu(menu, role?.id ?? null)
+    }
+  },
+  { immediate: true, flush: 'post' },
+)
+
 onScopeDispose(() => {
   traceToken++
-  cancelAnimationFrame(rafId)
+  cancelStep?.()
   pathEls.clear()
 })
 
@@ -615,15 +832,16 @@ function menuChips(menus: PermissionMenu[]): DetailChip[] {
   return menus.map((menu) => ({ key: `m-${menu.id}`, label: menu.name, kind: 'menu', id: menu.id }))
 }
 
-const detail = computed<Detail>(() => {
+const detail = computed<Detail | undefined>((previous) => {
   const root = PERMISSION_MAP_UI.breadcrumbRoot
   const sel = selected.value
+  if (!sel) return previous
 
   if (sel.kind === 'hub') {
     if (sel.id === 'users') {
       const avgRoles = (
-        PERMISSION_USERS.reduce((sum, user) => sum + user.roleIds.length, 0) /
-        PERMISSION_USERS.length
+        permissionUsers.value.reduce((sum, user) => sum + user.roleIds.length, 0) /
+        permissionUsers.value.length
       ).toFixed(1)
       return {
         kindLabel: PERMISSION_KIND_LABEL.user,
@@ -633,7 +851,7 @@ const detail = computed<Detail>(() => {
           { label: '用户总数', value: String(PERMISSION_STATS.userCount) },
           { label: '人均角色', value: avgRoles },
         ],
-        groups: [{ label: PERMISSION_KIND_LABEL.user, chips: userChips(PERMISSION_USERS) }],
+        groups: [{ label: PERMISSION_KIND_LABEL.user, chips: userChips(permissionUsers.value) }],
         breadcrumb: [root, PERMISSION_KIND_LABEL.user],
       }
     }
@@ -646,11 +864,11 @@ const detail = computed<Detail>(() => {
           { label: '角色总数', value: String(PERMISSION_STATS.roleCount) },
           { label: '授权连线', value: String(PERMISSION_STATS.grantCount) },
         ],
-        groups: [{ label: PERMISSION_KIND_LABEL.role, chips: roleChips(PERMISSION_ROLES) }],
+        groups: [{ label: PERMISSION_KIND_LABEL.role, chips: roleChips(permissionRoles.value) }],
         breadcrumb: [root, PERMISSION_KIND_LABEL.role],
       }
     }
-    const referenced = new Set(PERMISSION_ROLES.flatMap((role) => role.menuIds)).size
+    const referenced = new Set(permissionRoles.value.flatMap((role) => role.menuIds)).size
     return {
       kindLabel: PERMISSION_KIND_LABEL.menu,
       title: PERMISSION_KIND_LABEL.menu,
@@ -665,11 +883,11 @@ const detail = computed<Detail>(() => {
   }
 
   if (sel.kind === 'user') {
-    const user = PERMISSION_USERS.find((item) => item.id === sel.id)
+    const user = permissionUsers.value.find((item) => item.id === sel.id)
     if (user) {
       const roles = rolesOfUser(user)
       const menus = menusOfUser(user)
-      const tracedRole = tracedRoleId.value ? ROLE_BY_ID.get(tracedRoleId.value) : undefined
+      const tracedRole = tracedRoleId.value ? getPermissionRole(tracedRoleId.value) : undefined
       const breadcrumb = [root, PERMISSION_KIND_LABEL.user, user.name]
       if (tracedRole && roles.some((role) => role.id === tracedRole.id)) {
         breadcrumb.push(tracedRole.name)
@@ -695,7 +913,7 @@ const detail = computed<Detail>(() => {
   }
 
   if (sel.kind === 'role') {
-    const role = ROLE_BY_ID.get(sel.id)
+    const role = getPermissionRole(sel.id)
     if (role) {
       return {
         kindLabel: PERMISSION_KIND_LABEL.role,
@@ -714,13 +932,13 @@ const detail = computed<Detail>(() => {
     }
   }
 
-  const menu = MENU_BY_ID.get(sel.id)
+  const menu = sel.kind === 'menu' ? MENU_BY_ID.get(sel.id) : undefined
   if (menu) {
     const roles = rolesWithMenu(menu.id)
-    const coveredUsers = PERMISSION_USERS.filter((user) =>
+    const coveredUsers = permissionUsers.value.filter((user) =>
       menusOfUser(user).some((item) => item.id === menu.id),
     )
-    const contextRole = contextRoleId.value ? ROLE_BY_ID.get(contextRoleId.value) : undefined
+    const contextRole = activeRoleId.value ? getPermissionRole(activeRoleId.value) : undefined
     const breadcrumb = [root]
     if (contextRole && roles.some((role) => role.id === contextRole.id)) {
       breadcrumb.push(PERMISSION_KIND_LABEL.role, contextRole.name)
@@ -739,92 +957,134 @@ const detail = computed<Detail>(() => {
     }
   }
 
-  return {
-    kindLabel: '',
-    title: '',
-    desc: '',
-    rows: [],
-    groups: [],
-    breadcrumb: [root],
-  }
+  return undefined
 })
 
-const detailKey = computed(() => `${selected.value.kind}-${selected.value.id}`)
-
-function onChipClick(chip: DetailChip): void {
+async function onChipClick(chip: DetailChip): Promise<void> {
   if (chip.kind === 'user') {
-    const user = PERMISSION_USERS.find((item) => item.id === chip.id)
+    const user = getPermissionUser(chip.id)
     if (user) selectUser(user)
-    return
+  } else if (chip.kind === 'role') {
+    const role = getPermissionRole(chip.id)
+    if (role) selectRole(role)
+  } else {
+    const menu = MENU_BY_ID.get(chip.id)
+    const role = activeRoleId.value ? getPermissionRole(activeRoleId.value) : undefined
+    if (menu) {
+      const roleId = role?.menuIds.includes(menu.id)
+        ? role.id
+        : (rolesWithMenu(menu.id)[0]?.id ?? null)
+      selectMenu(menu, roleId)
+    }
   }
-  if (chip.kind === 'role') {
-    const role = ROLE_BY_ID.get(chip.id)
-    if (role) selectRole(role, false)
-    return
-  }
-  const menu = MENU_BY_ID.get(chip.id)
-  if (menu) selectMenu(menu, contextRoleId.value)
+  await nextTick()
+  detailTitle.value?.focus()
 }
 </script>
 
 <style scoped>
 .star-map {
-  /*
-   * 星图专用浅绿：令牌表（tokens.css）目前只有黄色品牌强调色，没有绿色。
-   * 目标效果（后台视频）的强调色是浅绿，这里只在本组件根上声明两个星图专用变量，
-   * 其余颜色/圆角/字号仍全部取令牌；后续若令牌表补上绿色，改这一处即可。
-   */
-  --star-accent: #7db343;
-  --star-accent-soft: #eef6dd;
-  --star-glow: #c9e69b;
-  /* 动效时长与缓动按仓库约定收口在组件根类，叶子弹簧与连线生长共用 */
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --ease-out: cubic-bezier(0.2, 0.7, 0.3, 1);
-  --dur-grow: 0.5s;
+  --dur-quick: 0.16s;
+  --dur-panel: 0.32s;
+  --dur-grow: 0.4s;
+  --dur-star-pop: 0.62s;
+  --canvas-height: clamp(532px, 65dvh, 690px);
 
-  display: grid;
-  grid-template-columns: 208px minmax(0, 1fr) 264px;
-  gap: 14px;
-  padding: 14px;
-  align-items: start;
+  min-width: 0;
+  border: 1px solid var(--c-hairline);
+  border-radius: var(--r-panel);
+  background: var(--c-surface);
+  box-shadow: var(--sd-panel);
 }
 
-/*
- * 深色下唯一要改的本地变量：--star-accent-soft 在浅色里是近白浅绿，作头像/徽标/已追溯叶面的底、
- * 上面压的是 --c-ink-2 文字——深色里 ink-2 翻成浅色，浅底浅字直接瞎。
- * 这里只把它换成深绿底（同色相、明度落到面板一档），文字与描边口径不变；
- * --star-accent（中绿描边）与 --star-glow（光点亮绿）两种模式下都成立，不动。
- * 选择器多叠一层类名抬特异性，压过组件根的本地声明，与出现顺序无关。
- */
-:global([data-theme='dark'] .star-map.star-map) {
-  --star-accent-soft: #31491f;
-}
-
-/* —— 左轨：用户列表 —— */
-.star-map__rail {
+.star-map__toolbar {
   display: flex;
-  flex-direction: column;
-  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  min-height: 55px;
+  gap: 6px 12px;
+  padding: 9px clamp(10px, 1.4cqi, 20px);
+  border-bottom: 1px solid var(--c-line);
+}
+
+.star-map__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
   min-width: 0;
 }
 
-.star-map__count {
-  display: grid;
-  place-items: center;
-  min-width: 24px;
-  height: 24px;
-  padding: 0 7px;
+.star-map__control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  gap: 7px;
+  min-height: 34px;
+  padding: 4px 10px;
+  border: 1px solid var(--c-line);
   border-radius: var(--r-pill);
   background: var(--c-surface);
-  box-shadow: var(--sd-float);
+  color: var(--c-ink-2);
+  font-size: var(--fs-body);
+  cursor: pointer;
+  transition: border-color var(--dur-quick) var(--ease-out);
+}
+
+.star-map__control:hover,
+.star-map__picker[open] .star-map__control {
+  border-color: var(--star-accent);
+}
+
+.star-map__control::-webkit-details-marker {
+  display: none;
+}
+
+.star-map__count {
+  min-width: 24px;
+  padding: 1px 5px;
+  border-radius: var(--r-pill);
+  background: var(--star-accent-soft);
+  color: var(--c-ink-2);
   font-size: var(--fs-label);
-  font-weight: 600;
+  text-align: center;
+}
+
+.star-map__picker {
+  position: relative;
+  z-index: 2;
+}
+
+.star-map__picker-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  width: min(270px, calc(100vw - 52px));
+  padding: 9px;
+  border: 1px solid var(--c-hairline);
+  border-radius: var(--r-card);
+  background: var(--c-surface);
+  box-shadow: var(--sd-panel);
+}
+
+.star-map__picker-hint,
+.star-map__hint {
+  color: var(--c-ink-3);
+  font-size: var(--fs-body);
+}
+
+.star-map__picker-hint {
+  padding: 4px 7px 8px;
 }
 
 .star-map__users {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  max-height: min(326px, 52dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .star-map__user {
@@ -832,95 +1092,111 @@ function onChipClick(chip: DetailChip): void {
   align-items: center;
   gap: 9px;
   width: 100%;
-  padding: 8px 9px;
-  border: 1px solid transparent;
+  padding: 6px 7px;
   border-radius: var(--r-card);
-  background: var(--c-surface);
-  box-shadow: var(--sd-float);
+  background: transparent;
   text-align: left;
-  transition:
-    border-color 0.16s ease,
-    transform 0.16s ease;
 }
 
-.star-map__user:hover {
-  transform: translateY(-1px);
-}
-
-.star-map__user.is-active {
-  border-color: var(--star-accent);
+.star-map__user:is(:hover, [aria-pressed='true']) {
+  background: var(--c-canvas);
 }
 
 .star-map__avatar {
   display: grid;
   place-items: center;
   flex: none;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--r-pill);
   background: var(--star-accent-soft);
   color: var(--c-ink-2);
   font-size: var(--fs-body);
-  font-weight: 600;
-}
-
-.star-map__user.is-active .star-map__avatar {
-  background: var(--star-accent);
-  color: var(--c-surface);
 }
 
 .star-map__user-meta {
-  display: flex;
-  flex-direction: column;
+  display: grid;
   min-width: 0;
-}
-
-.star-map__user-name {
   font-size: var(--fs-body);
-  font-weight: 600;
 }
 
-.star-map__user-title {
-  font-size: var(--fs-mini);
-  color: var(--c-ink-3);
-}
-
-.star-map__user-roles {
+.star-map__user-meta span {
   overflow: hidden;
-  font-size: var(--fs-mini);
   color: var(--c-ink-3);
-  text-overflow: ellipsis;
+  font-size: var(--fs-label);
   white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
-.star-map__hint {
-  font-size: var(--fs-mini);
-  line-height: 1.6;
-  color: var(--c-ink-3);
+.star-map__workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0fr);
+  min-width: 0;
+  transition: grid-template-columns var(--dur-panel) var(--ease-out);
 }
 
-/* —— 中区：画布 —— */
+.star-map--focused .star-map__workspace {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.34fr);
+}
+
 .star-map__stage {
   min-width: 0;
+  background:
+    radial-gradient(
+      ellipse at 48% 49%,
+      color-mix(in srgb, var(--star-accent) 11%, transparent),
+      transparent 56%
+    ),
+    radial-gradient(circle, var(--c-line-dash) 0.65px, transparent 1px) 0 0 / 22px 22px,
+    linear-gradient(135deg, var(--c-surface), var(--c-canvas));
 }
 
 .star-map__svg {
   display: block;
   width: 100%;
-  height: auto;
-  border-radius: var(--r-card);
-  background: var(--c-surface);
-  box-shadow: var(--sd-float);
+  height: var(--canvas-height);
 }
 
 .star-map__edge {
   fill: none;
   stroke: var(--c-ink-4);
   stroke-width: 1.5;
-  opacity: 0.55;
+  opacity: 0.58;
   transition:
-    stroke 0.25s ease,
-    opacity 0.25s ease;
+    stroke var(--dur-panel) var(--ease-out),
+    opacity var(--dur-panel) var(--ease-out);
+}
+
+.star-map--branched .star-map__edge--role:not(.is-hot) {
+  opacity: 0.25;
+}
+
+.star-map__orbits {
+  fill: none;
+  stroke: color-mix(in srgb, var(--star-accent) 34%, var(--c-line-dash));
+  stroke-dasharray: 3 7;
+  transform-box: view-box;
+  transform-origin: 470px 350px;
+  animation: orbit-arrive var(--dur-star-pop) var(--ease-out) both;
+}
+
+.star-map__orbits ellipse:nth-child(2) {
+  stroke-dasharray: none;
+}
+
+.star-map__orbits ellipse:last-child {
+  opacity: 0.45;
+}
+
+@keyframes orbit-arrive {
+  from {
+    opacity: 0;
+    transform: scale(0.48);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .star-map__edge.is-hot {
@@ -944,6 +1220,7 @@ function onChipClick(chip: DetailChip): void {
 .star-map__leaf-edge.is-open {
   stroke-dashoffset: 0;
   opacity: 0.55;
+  transition-delay: var(--leaf-delay);
 }
 
 .star-map__leaf-edge.is-hot {
@@ -953,7 +1230,7 @@ function onChipClick(chip: DetailChip): void {
 
 /* 节点入场：外层 g 负责定位（transform 属性），内层 g 只管弹簧缩放，互不覆盖 */
 .star-map__pop {
-  animation: star-pop 0.55s var(--ease-spring) backwards;
+  animation: star-pop var(--dur-star-pop) var(--ease-out) backwards;
   cursor: pointer;
   outline: none;
   transform-box: fill-box;
@@ -963,13 +1240,35 @@ function onChipClick(chip: DetailChip): void {
 @keyframes star-pop {
   from {
     opacity: 0;
-    transform: scale(0.4);
+    transform: scale(0.46);
+  }
+
+  62% {
+    opacity: 1;
+    transform: scale(1.12);
   }
 
   to {
     opacity: 1;
     transform: scale(1);
   }
+}
+
+.star-map__hub-glow {
+  opacity: 0.24;
+  pointer-events: none;
+}
+
+.star-map__glow-stop {
+  stop-color: var(--star-glow);
+}
+
+.star-map__core-light {
+  stop-color: color-mix(in srgb, var(--star-accent) 26%, var(--c-surface));
+}
+
+.star-map__core-shade {
+  stop-color: var(--c-surface);
 }
 
 .star-map__tick {
@@ -991,9 +1290,10 @@ function onChipClick(chip: DetailChip): void {
   transition: stroke 0.16s ease;
 }
 
-.star-map__hub-face.is-dark {
-  fill: var(--c-dark);
-  stroke: var(--c-dark);
+.star-map__hub-face--primary {
+  fill: url(#flux-star-center);
+  stroke: var(--star-accent);
+  stroke-width: 1.8;
 }
 
 .star-map__hub-face.is-selected {
@@ -1003,23 +1303,15 @@ function onChipClick(chip: DetailChip): void {
 
 .star-map__hub-count {
   fill: var(--c-ink);
-  font-size: 20px;
+  font-size: var(--fs-metric);
   font-weight: 600;
   text-anchor: middle;
 }
 
-.star-map__hub-count.is-dark {
-  fill: var(--c-accent);
-}
-
 .star-map__hub-name {
   fill: var(--c-ink-3);
-  font-size: 11px;
+  font-size: var(--fs-body);
   text-anchor: middle;
-}
-
-.star-map__hub-name.is-dark {
-  fill: var(--c-on-dark-soft);
 }
 
 .star-map__role-halo {
@@ -1046,26 +1338,27 @@ function onChipClick(chip: DetailChip): void {
 }
 
 .star-map__role-face.is-selected {
+  fill: var(--star-accent-soft);
   stroke: var(--star-accent);
   stroke-width: 2.5;
 }
 
 .star-map__role-count {
   fill: var(--c-ink);
-  font-size: 15px;
+  font-size: var(--fs-title);
   font-weight: 600;
   text-anchor: middle;
 }
 
 .star-map__role-unit {
   fill: var(--c-ink-3);
-  font-size: 9px;
+  font-size: var(--fs-mini);
   text-anchor: middle;
 }
 
 .star-map__role-name {
   fill: var(--c-ink-2);
-  font-size: 12.5px;
+  font-size: var(--fs-title);
   font-weight: 500;
   text-anchor: middle;
 }
@@ -1075,18 +1368,19 @@ function onChipClick(chip: DetailChip): void {
   cursor: pointer;
   outline: none;
   pointer-events: none;
-  transform: scale(0.3);
+  transform: translate(var(--leaf-x), var(--leaf-y)) scale(0.32);
   transform-box: fill-box;
   transform-origin: center;
   transition:
-    opacity 0.3s var(--ease-spring),
-    transform 0.45s var(--ease-spring);
+    opacity var(--dur-grow) var(--ease-out),
+    transform var(--dur-grow) var(--ease-spring);
 }
 
 .star-map__leaf.is-open {
   opacity: 1;
   pointer-events: auto;
-  transform: scale(1);
+  transform: none;
+  transition-delay: var(--leaf-delay);
 }
 
 .star-map__leaf-face {
@@ -1110,9 +1404,28 @@ function onChipClick(chip: DetailChip): void {
 
 .star-map__leaf-name {
   fill: var(--c-ink-2);
-  font-size: 10.5px;
+  font-size: var(--fs-body);
   text-anchor: middle;
   pointer-events: none;
+  stroke: var(--c-surface);
+  stroke-width: 3;
+  paint-order: stroke;
+  opacity: 0;
+}
+
+.star-map__leaf:is(:hover, :focus-visible, .is-selected) .star-map__leaf-name {
+  opacity: 1;
+}
+
+.star-map__leaf-core {
+  fill: var(--star-accent);
+  pointer-events: none;
+}
+
+.star-map__leaf:focus-visible .star-map__leaf-face,
+.star-map__pop:focus-visible :is(.star-map__hub-face, .star-map__role-face) {
+  stroke: var(--star-accent);
+  stroke-width: 3;
 }
 
 .star-map__dot {
@@ -1126,8 +1439,7 @@ function onChipClick(chip: DetailChip): void {
 }
 
 .star-map__dot-halo {
-  fill: var(--star-glow);
-  opacity: 0.45;
+  fill: url(#flux-star-halo);
 }
 
 .star-map__dot-core {
@@ -1140,8 +1452,9 @@ function onChipClick(chip: DetailChip): void {
   display: flex;
   flex-wrap: wrap;
   gap: 6px 16px;
-  margin-top: 10px;
-  font-size: var(--fs-mini);
+  padding: 10px clamp(10px, 1.4cqi, 20px);
+  border-top: 1px solid var(--c-line);
+  font-size: var(--fs-label);
   color: var(--c-ink-3);
 }
 
@@ -1160,39 +1473,68 @@ function onChipClick(chip: DetailChip): void {
 }
 
 .star-map__swatch--hub {
+  background: var(--star-accent-soft);
   border-color: var(--star-accent);
 }
 
 .star-map__swatch--role {
-  background: var(--c-dark);
-  border-color: var(--c-dark);
+  border-color: var(--c-ink-4);
 }
 
 .star-map__swatch--menu {
-  background: var(--star-accent-soft);
+  background: var(--star-accent);
   border-color: var(--star-accent);
 }
 
 /* —— 右轨：详情面板 —— */
 .star-map__detail {
   min-width: 0;
-  padding: 14px;
-  border-radius: var(--r-card);
-  background: var(--c-surface);
-  box-shadow: var(--sd-float);
-  animation: detail-in 0.38s var(--ease-out) backwards;
+  overflow: hidden;
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity var(--dur-panel) var(--ease-out),
+    visibility var(--dur-panel);
 }
 
-@keyframes detail-in {
-  from {
-    opacity: 0;
-    transform: translateX(18px);
-  }
+.star-map--focused .star-map__detail {
+  visibility: visible;
+  opacity: 1;
+}
 
-  to {
-    opacity: 1;
-    transform: none;
-  }
+.star-map__detail-inner {
+  position: relative;
+  height: var(--canvas-height);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 22px clamp(14px, 1.7cqi, 24px);
+  border-inline-start: 1px solid var(--c-line);
+  background: var(--c-surface);
+  transform: translateX(12px);
+  transition: transform var(--dur-panel) var(--ease-out);
+}
+
+.star-map--focused .star-map__detail-inner {
+  transform: none;
+}
+
+.star-map__close {
+  position: absolute;
+  top: 15px;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-pill);
+  background: var(--c-canvas);
+  color: var(--c-ink-2);
+  font-size: var(--fs-metric);
+  line-height: 1;
+}
+
+.star-map__close:hover {
+  background: var(--star-accent-soft);
 }
 
 .star-map__crumbs {
@@ -1200,7 +1542,9 @@ function onChipClick(chip: DetailChip): void {
   flex-wrap: wrap;
   align-items: center;
   gap: 5px;
-  font-size: var(--fs-mini);
+  min-height: 22px;
+  padding-inline-end: 30px;
+  font-size: var(--fs-label);
   color: var(--c-ink-3);
 }
 
@@ -1230,29 +1574,33 @@ function onChipClick(chip: DetailChip): void {
 }
 
 .star-map__detail-title {
-  font-size: var(--fs-title);
+  font-size: var(--fs-metric);
   font-weight: 600;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.025em;
+  line-height: 1.16;
 }
 
 .star-map__detail-desc {
-  margin-top: 6px;
-  font-size: var(--fs-label);
-  line-height: 1.6;
+  margin-top: 10px;
+  font-size: var(--fs-body);
+  line-height: 1.55;
   color: var(--c-ink-3);
 }
 
 .star-map__rows {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(102px, 100%), 1fr));
   gap: 7px;
-  margin-top: 12px;
+  margin-top: 16px;
 }
 
 .star-map__row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 9px 10px;
+  border-radius: var(--r-card);
+  background: var(--c-canvas);
   font-size: var(--fs-label);
 }
 
@@ -1262,6 +1610,7 @@ function onChipClick(chip: DetailChip): void {
 
 .star-map__row dd {
   margin: 0;
+  font-size: var(--fs-title);
   font-weight: 600;
 }
 
@@ -1270,9 +1619,9 @@ function onChipClick(chip: DetailChip): void {
 }
 
 .star-map__group-label {
-  font-size: var(--fs-mini);
-  font-weight: 500;
-  color: var(--c-ink-3);
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--c-ink-2);
 }
 
 .star-map__chips {
@@ -1283,11 +1632,12 @@ function onChipClick(chip: DetailChip): void {
 }
 
 .star-map__chip {
+  min-height: 28px;
   padding: 4px 10px;
   border: 1px solid var(--c-line);
   border-radius: var(--r-pill);
-  background: var(--c-canvas);
-  font-size: var(--fs-mini);
+  background: var(--c-surface);
+  font-size: var(--fs-label);
   color: var(--c-ink-2);
   transition:
     border-color 0.16s ease,
@@ -1301,35 +1651,47 @@ function onChipClick(chip: DetailChip): void {
   transform: translateY(-1px);
 }
 
-/* —— 平板：详情整行落到画布下方 —— */
-@container stage (max-width: 1080px) {
+@container stage (max-width: 850px) {
   .star-map {
-    grid-template-columns: 184px minmax(0, 1fr);
+    --canvas-height: clamp(310px, 58dvh, 510px);
   }
 
-  .star-map__detail {
-    grid-column: 1 / -1;
-  }
-}
-
-/* —— 手机：单列堆叠，用户列表横向滚 —— */
-@container stage (max-width: 720px) {
-  .star-map {
+  .star-map__workspace,
+  .star-map--focused .star-map__workspace {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .star-map__users {
-    flex-direction: row;
-    overflow-x: auto;
-    padding-bottom: 4px;
+  .star-map__detail[aria-hidden='true'] {
+    display: none;
   }
 
-  .star-map__users li {
-    flex: none;
+  .star-map__detail-inner {
+    height: auto;
+    border-inline-start: none;
+    border-top: 1px solid var(--c-line);
+  }
+}
+
+@container stage (max-width: 500px) {
+  .star-map {
+    --canvas-height: min(350px, 90cqi);
   }
 
-  .star-map__user {
-    width: auto;
+  .star-map__role-name,
+  .star-map__hub-name {
+    font-size: var(--fs-metric);
+  }
+
+  .star-map__role-unit {
+    display: none;
+  }
+
+  .star-map__role-count {
+    font-size: var(--fs-metric);
+  }
+
+  .star-map__chip {
+    min-height: 34px;
   }
 }
 </style>

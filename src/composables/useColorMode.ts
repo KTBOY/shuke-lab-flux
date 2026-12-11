@@ -11,11 +11,13 @@ import type { ComputedRef, Ref } from 'vue'
  */
 
 export type ColorMode = 'light' | 'dark'
+export type ColorPreference = ColorMode | 'system'
 
 /** 持久化键：只存模式字符串，取值口径见 ColorMode */
 export const COLOR_MODE_STORAGE_KEY = 'crestio-color-mode'
 
 const colorMode = ref<ColorMode>('light')
+const preference = ref<ColorPreference>('system')
 /** 每次实际切换自增一，供图表这类「setup 时读一次令牌」的消费者订阅重建（与 themeVersion 同款） */
 const colorModeVersion = ref(0)
 
@@ -31,15 +33,15 @@ function readStoredColorMode(): ColorMode | null {
   }
 }
 
-function writeStoredColorMode(mode: ColorMode): void {
+function writeStoredColorMode(mode: ColorPreference): void {
   try {
-    window.localStorage.setItem(COLOR_MODE_STORAGE_KEY, mode)
+    if (mode === 'system') window.localStorage.removeItem(COLOR_MODE_STORAGE_KEY)
+    else window.localStorage.setItem(COLOR_MODE_STORAGE_KEY, mode)
   } catch {
     /* 忽略：持久化失败只意味着刷新不恢复，不能把切换本身拖垮 */
   }
 }
 
-/** 系统偏好只在首次（无持久化记录）时问一次；不做实时监听跟随，也就没有监听要收尾 */
 function systemPreferredMode(): ColorMode {
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
 }
@@ -47,12 +49,15 @@ function systemPreferredMode(): ColorMode {
 export interface UseColorMode {
   /** 当前模式，默认浅色（restoreColorMode 跑过后才是恢复/系统决定的值） */
   colorMode: Ref<ColorMode>
+  preference: ComputedRef<ColorPreference>
   /** 是否深色，模板里判图标与 aria-pressed 用 */
   isDark: ComputedRef<boolean>
   /** 模式版本号，每次实际切换自增 */
   colorModeVersion: Ref<number>
   /** 手动切换到指定模式：写 data-theme 属性 + 落盘 + 版本自增；已是该模式则什么都不做 */
   setColorMode: (mode: ColorMode) => void
+  setColorPreference: (mode: ColorPreference) => void
+  updateSystemPreference: (dark: boolean) => void
   /** 在深浅之间翻转 */
   toggleColorMode: () => void
   /** 启动时恢复：有持久化记录用记录，没有按系统偏好（且不落盘）；返回最终生效的模式 */
@@ -60,18 +65,30 @@ export interface UseColorMode {
 }
 
 export function useColorMode(): UseColorMode {
-  function applyMode(mode: ColorMode, persist: boolean): void {
+  function applyMode(mode: ColorMode): void {
     colorMode.value = mode
     /* 浅色是 :root 默认套，摘掉属性即可，不留 data-theme='light' 的半吊子状态 */
     if (mode === 'dark') document.documentElement.setAttribute('data-theme', 'dark')
     else document.documentElement.removeAttribute('data-theme')
-    if (persist) writeStoredColorMode(mode)
     colorModeVersion.value += 1
   }
 
   function setColorMode(mode: ColorMode): void {
-    if (mode === colorMode.value && colorModeVersion.value > 0) return
-    applyMode(mode, true)
+    setColorPreference(mode)
+  }
+
+  function setColorPreference(mode: ColorPreference): void {
+    if (mode === preference.value) return
+    preference.value = mode
+    writeStoredColorMode(mode)
+    const resolved = mode === 'system' ? systemPreferredMode() : mode
+    if (resolved !== colorMode.value) applyMode(resolved)
+  }
+
+  function updateSystemPreference(dark: boolean): void {
+    if (preference.value !== 'system') return
+    const mode = dark ? 'dark' : 'light'
+    if (mode !== colorMode.value) applyMode(mode)
   }
 
   function toggleColorMode(): void {
@@ -80,10 +97,21 @@ export function useColorMode(): UseColorMode {
 
   function restoreColorMode(): ColorMode {
     const stored = readStoredColorMode()
-    if (stored) applyMode(stored, true)
-    else if (systemPreferredMode() === 'dark') applyMode('dark', false)
+    preference.value = stored ?? 'system'
+    const mode = stored ?? systemPreferredMode()
+    if (stored || mode !== colorMode.value) applyMode(mode)
     return colorMode.value
   }
 
-  return { colorMode, isDark, colorModeVersion, setColorMode, toggleColorMode, restoreColorMode }
+  return {
+    colorMode,
+    preference: computed(() => preference.value),
+    isDark,
+    colorModeVersion,
+    setColorMode,
+    setColorPreference,
+    updateSystemPreference,
+    toggleColorMode,
+    restoreColorMode,
+  }
 }

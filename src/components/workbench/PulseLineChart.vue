@@ -50,7 +50,6 @@
 
 <script setup lang="ts">
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
-import { WORKBENCH_UI, fillWorkbenchText } from '@/data/workbench'
 import type { WorkbenchBucket } from '@/data/workbenchStats'
 
 defineOptions({ name: 'Workbench-PulseLineChart' })
@@ -176,11 +175,7 @@ const activeTop = computed(() => {
 const readout = computed(() => {
   const bucket = active.value === null ? null : props.buckets[active.value]
   if (!bucket) return props.hint
-  return fillWorkbenchText(WORKBENCH_UI.pulse.readout, {
-    label: bucket.label,
-    count: bucket.count,
-    unit: props.unit,
-  })
+  return [bucket.label, '·', bucket.count, props.unit].filter((part) => part !== '').join(' ')
 })
 
 function onPointer(event: PointerEvent): void {

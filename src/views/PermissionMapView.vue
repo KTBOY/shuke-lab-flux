@@ -10,39 +10,110 @@
         <p class="hero__subtitle">{{ PERMISSION_MAP_UI.subtitle }}</p>
       </div>
 
-      <RouterLink class="hero__entry" :to="{ name: ROUTE_NAME.dashboard }">
-        <AppIcon name="network" :size="15" class="hero__entry-icon" />
-        <span>{{ PERMISSION_MAP_UI.backToDashboard }}</span>
-        <AppIcon name="arrow-up-right" :size="12" class="hero__entry-arrow" />
-      </RouterLink>
+      <div class="hero__actions">
+        <nav class="perm__modes" :aria-label="PERMISSION_DIRECTORY_UI.directory">
+          <RouterLink
+            v-for="mode in modes"
+            :key="mode.id"
+            :to="{ name: ROUTE_NAME.permissions, query: { view: mode.id } }"
+            :aria-current="mode.id === view ? 'page' : undefined"
+          >
+            {{ mode.label }}
+          </RouterLink>
+        </nav>
+        <RouterLink class="hero__entry" :to="{ name: ROUTE_NAME.dashboard }">
+          <AppIcon name="arrow-up-right" :size="13" class="hero__entry-arrow" />
+          <span>{{ PERMISSION_MAP_UI.backToDashboard }}</span>
+        </RouterLink>
+      </div>
     </div>
 
-    <PermissionStarMap />
+    <PermissionStarMap
+      v-if="view === 'star'"
+      :focus-kind="focusKind"
+      :focus-id="focusId"
+      @reset="clearFocus"
+    />
+    <PermissionDirectory v-else :mode="view" />
   </div>
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import PermissionStarMap from '@/components/permissions/PermissionStarMap.vue'
+import PermissionDirectory from '@/components/permissions/PermissionDirectory.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
-import { PERMISSION_MAP_UI } from '@/data/permissions'
+import { PERMISSION_DIRECTORY_UI, PERMISSION_MAP_UI } from '@/data/permissions'
 import { ROUTE_NAME } from '@/router'
 
 defineOptions({ name: 'PermissionMap-View' })
+
+const route = useRoute()
+const router = useRouter()
+const modes = [
+  { id: 'list', label: PERMISSION_DIRECTORY_UI.list },
+  { id: 'matrix', label: PERMISSION_DIRECTORY_UI.matrix },
+  { id: 'star', label: PERMISSION_DIRECTORY_UI.star },
+]
+const view = computed(() => {
+  const value = route.query.view
+  return value === 'list' || value === 'matrix' ? value : 'star'
+})
+const focusKind = computed(() => {
+  const { kind } = route.query
+  return kind === 'user' || kind === 'role' || kind === 'menu' ? kind : undefined
+})
+const focusId = computed(() => (typeof route.query.id === 'string' ? route.query.id : undefined))
+
+function clearFocus(): void {
+  const { kind, id, ...query } = route.query
+  if (kind || id) void router.replace({ name: ROUTE_NAME.permissions, query })
+}
 </script>
 
 <style scoped>
 .perm {
-  /* 外壳由 AppShell 提供，这里只作为内容层的根，供入场错峰选择器挂载 */
   min-width: 0;
+}
+
+.perm__modes {
+  display: flex;
+  gap: 2px;
+  flex-wrap: wrap;
+  padding: 3px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-pill);
+  background: var(--c-surface);
+}
+
+.perm__modes a {
+  padding: 6px 10px;
+  border-radius: var(--r-pill);
+  color: var(--c-ink-3);
+  text-decoration: none;
+  font-size: var(--fs-label);
+}
+
+.perm__modes a[aria-current='page'] {
+  color: var(--c-on-dark);
+  background: var(--c-dark);
 }
 
 .hero {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: clamp(10px, 2cqi, 18px);
-  margin: clamp(14px, 2.6cqi, 24px) 0 clamp(12px, 2.2cqi, 20px);
+  margin: clamp(12px, 2cqi, 20px) 0 14px;
+}
+
+.hero__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .hero__title {
@@ -89,34 +160,12 @@ defineOptions({ name: 'PermissionMap-View' })
   transform: translateY(0);
 }
 
-.hero__entry-icon {
-  color: var(--c-ink-3);
-  transition: color 0.16s ease;
-}
-
 .hero__entry-arrow {
   color: var(--c-ink-4);
   transition: color 0.16s ease;
 }
 
-.hero__entry:hover .hero__entry-icon {
-  color: var(--c-ink);
-}
-
 .hero__entry:hover .hero__entry-arrow {
   color: var(--c-accent-deep);
-}
-
-/* 首屏错峰上浮，与仪表盘同一节奏；外壳三件套的节奏由 AppShell 负责 */
-.perm > * {
-  animation: rise-in 0.5s cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
-}
-
-.perm > :nth-child(1) {
-  animation-delay: 0.08s;
-}
-
-.perm > :nth-child(2) {
-  animation-delay: 0.16s;
 }
 </style>

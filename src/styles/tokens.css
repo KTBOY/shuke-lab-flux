@@ -1,5 +1,6 @@
 /* Design tokens —— 表面阶梯与色阶对齐 claude DESIGN.md，集中管理颜色/圆角/字号/阴影 */
-:root {
+:root,
+[data-flux-preview] {
   /* UA 控件按此渲染而非跟随系统偏好；浅色下同时挡住浏览器自动反色，保住斜纹等低对比纹理 */
   color-scheme: light;
 
@@ -16,6 +17,9 @@
   --c-accent: #f8d97c;
   --c-accent-deep: #f5cf5e;
   --c-accent-soft: #fbf2d8;
+  --star-accent: #78a644;
+  --star-accent-soft: #edf4de;
+  --star-glow: #c9e69b;
 
   /* 中性色 */
   --c-ink: #17171a;
@@ -70,7 +74,8 @@
  * 这里只给浮起元素留一层存在感）。文字三档在卡面上分别约 13:1 / 9:1 / 6:1，
  * 不低于浅色注释里 4.8:1 的底线；--c-ink-4 仍是装饰档（约 3:1，浅色同档约 1.9:1）。
  */
-:root[data-theme='dark'] {
+:root[data-theme='dark'],
+[data-flux-preview='dark'] {
   color-scheme: dark;
   --c-canvas: #171512;
   --c-surface-card: #221f1a;
@@ -86,6 +91,8 @@
    * 桥接主题写的是根元素内联变量，优先级高于本块，应用 FLUX 主题时仍以桥接为准。
    */
   --c-accent-soft: #3d3520;
+  --star-accent: #a5ca73;
+  --star-accent-soft: #31491f;
   --c-tick: rgba(244, 241, 234, 0.62);
   --c-tick-mid: rgba(244, 241, 234, 0.45);
   --c-tick-soft: rgba(244, 241, 234, 0.28);

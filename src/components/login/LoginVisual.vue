@@ -4,7 +4,7 @@
  *               轨迹只在登录成功阶段点亮，空闲保持静态；时钟每秒走一格，隐藏页面时不空转。
 -->
 <template>
-  <section class="visual" :class="{ 'visual--live': live }">
+  <section class="visual" :class="{ 'visual--live': live, 'visual--confirmed': confirmed }">
     <span class="visual__brand">{{ BRAND }}</span>
 
     <div class="visual__clock">
@@ -16,25 +16,11 @@
           x1="50"
           y1="5"
           x2="50"
-          :y2="tick % 3 === 0 ? 12 : 8"
-          :transform="`rotate(${tick * 30} 50 50)`"
+          :y2="tick % 5 === 0 ? 12 : 8.5"
+          :class="{ 'visual__tick--lit': (second - tick + 60) % 60 < 15 }"
+          :transform="`rotate(${tick * 6} 50 50)`"
         />
-        <line
-          class="visual__hand"
-          x1="50"
-          y1="50"
-          x2="50"
-          y2="27"
-          :transform="`rotate(${hourDeg} 50 50)`"
-        />
-        <line
-          class="visual__hand visual__hand--minute"
-          x1="50"
-          y1="50"
-          x2="50"
-          y2="17"
-          :transform="`rotate(${minuteDeg} 50 50)`"
-        />
+        <circle class="visual__dial-ring" cx="50" cy="50" r="36" />
       </svg>
       <div>
         <p class="visual__time tnum">{{ timeText }}</p>
@@ -44,7 +30,8 @@
 
     <div class="visual__link">
       <svg class="visual__track" viewBox="0 0 100 24" aria-hidden="true">
-        <path class="visual__path" d="M4 18 C 22 2, 34 22, 50 12 S 80 2, 96 14" />
+        <path class="visual__path" :d="TRACK" />
+        <path class="visual__pulse" :d="TRACK" pathLength="1" />
         <circle
           v-for="(node, index) in NODES"
           :key="node.x"
@@ -54,6 +41,13 @@
           r="1.8"
           :style="{ '--i': index }"
         />
+        <g class="visual__confirmation">
+          <path class="visual__check-glow" :d="CHECK_TRACK" pathLength="1" />
+          <path class="visual__check-track" :d="CHECK_TRACK" pathLength="1" />
+          <circle cx="40" cy="10" r="0.85" />
+          <circle cx="47" cy="17" r="0.85" />
+          <circle cx="61" cy="5" r="0.85" />
+        </g>
       </svg>
       <p class="visual__caption">{{ ui.trackCaption }}</p>
     </div>
@@ -91,8 +85,9 @@ interface Props {
 const props = defineProps<Props>()
 
 const ui = LOGIN_VISUAL_UI
-const TICKS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
-/** 轨迹上的五个节点，坐标取自路径的近似落点 */
+const TICKS = Array.from({ length: 60 }, (_, index) => index)
+const TRACK = 'M4 18 Q 14 4 27 8 Q 38 12 50 12 Q 62 12 73 6 Q 83 1 96 14'
+const CHECK_TRACK = 'M40 10 L47 17 L61 5'
 const NODES = [
   { x: 4, y: 18 },
   { x: 27, y: 8 },
@@ -118,18 +113,11 @@ const dateText = computed(() => {
   return `${date.getMonth() + 1}月${date.getDate()}日`
 })
 
-const hourDeg = computed(() => {
-  const date = new Date(now.value)
-  return (date.getHours() % 12) * 30 + date.getMinutes() * 0.5
-})
-
-const minuteDeg = computed(() => {
-  const date = new Date(now.value)
-  return date.getMinutes() * 6 + date.getSeconds() * 0.1
-})
+const second = computed(() => new Date(now.value).getSeconds())
 
 /** 轨迹只在成功阶段点亮：校验通过（morphing）时左栏保持静态 */
 const live = computed(() => props.phase !== 'idle' && props.phase !== 'morphing')
+const confirmed = computed(() => props.phase === 'confirmed' || props.phase === 'navigating')
 const phaseLabel = computed(() => ui.phaseLabel[props.phase])
 
 function stop(): void {
@@ -195,35 +183,48 @@ onScopeDispose(() => {
 }
 
 .visual__clock {
-  display: flex;
-  align-items: center;
-  gap: 16px;
+  display: grid;
+  place-items: center;
+  align-self: center;
+  text-align: center;
+}
+
+.visual__clock > * {
+  grid-area: 1 / 1;
 }
 
 .visual__dial {
-  flex: none;
-  width: 76px;
-  height: 76px;
+  width: clamp(150px, 22vw, 300px);
+  aspect-ratio: 1;
+  border-radius: var(--r-pill);
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--c-accent) 14%, transparent),
+    transparent 71%
+  );
 }
 
 .visual__tick {
   stroke: var(--c-on-dark-soft);
-  stroke-width: 1;
+  stroke-width: 0.55;
+  opacity: 0.42;
 }
 
-.visual__hand {
-  stroke: var(--c-on-dark);
-  stroke-width: 2.4;
+.visual__tick--lit {
+  stroke: var(--c-accent);
+  opacity: 1;
   stroke-linecap: round;
 }
 
-.visual__hand--minute {
-  stroke-width: 1.6;
+.visual__dial-ring {
+  fill: none;
+  stroke: var(--c-hairline-dark);
+  stroke-width: 0.5;
 }
 
 .visual__time {
-  font-size: var(--fs-metric);
-  font-weight: 300;
+  font-size: var(--fs-display);
+  font-weight: 520;
   letter-spacing: -0.02em;
   line-height: 1.1;
 }
@@ -236,7 +237,48 @@ onScopeDispose(() => {
 .visual__track {
   display: block;
   width: 100%;
-  height: 54px;
+  height: clamp(54px, 8vw, 100px);
+}
+
+.visual__confirmation {
+  opacity: 0;
+  transition: opacity var(--dur-node) var(--ease-out);
+}
+
+.visual--confirmed .visual__confirmation {
+  opacity: 1;
+}
+
+.visual--confirmed :is(.visual__path, .visual__node) {
+  opacity: 0.18;
+}
+
+.visual__confirmation circle {
+  fill: var(--c-on-dark);
+}
+
+.visual__check-track,
+.visual__check-glow {
+  fill: none;
+  stroke: var(--c-accent);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset var(--dur-check) var(--ease-out);
+}
+
+.visual__check-track {
+  stroke-width: 1.3;
+}
+
+.visual__check-glow {
+  stroke-width: 4;
+  opacity: 0.25;
+}
+
+.visual--confirmed :is(.visual__check-track, .visual__check-glow) {
+  stroke-dashoffset: 0;
 }
 
 .visual__path {
@@ -254,9 +296,24 @@ onScopeDispose(() => {
   fill: var(--c-dark-2);
   stroke: var(--c-on-dark-soft);
   stroke-width: 0.6;
+  transition: opacity var(--dur-node) var(--ease-out);
 }
 
-.visual--live .visual__path {
+.visual__pulse {
+  fill: none;
+  stroke: var(--c-accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 0.07 1.1;
+  stroke-dashoffset: 0.08;
+  opacity: 0;
+}
+
+.visual--live .visual__pulse {
+  animation: visual-travel var(--dur-connect) linear both;
+}
+
+.visual--live:not(.visual--confirmed) .visual__path {
   stroke: var(--c-accent);
   opacity: 1;
 }
@@ -264,7 +321,7 @@ onScopeDispose(() => {
 /* 节点沿轨迹依次点亮：一次性播放，空闲态不挂动画 */
 .visual--live .visual__node {
   animation: node-on var(--dur-node) var(--ease-out) both;
-  animation-delay: calc(var(--i) * 70ms);
+  animation-delay: calc(var(--i) * var(--dur-connect) / 5);
 }
 
 .visual__status {
@@ -327,6 +384,23 @@ onScopeDispose(() => {
   }
 }
 
+@keyframes visual-travel {
+  0% {
+    opacity: 0;
+    stroke-dashoffset: 0.08;
+  }
+  10% {
+    opacity: 1;
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    stroke-dashoffset: -1.01;
+  }
+}
+
 @media (max-width: 900px) {
   .visual {
     gap: 14px;
@@ -339,6 +413,14 @@ onScopeDispose(() => {
   .visual__link,
   .visual__foot {
     display: none;
+  }
+
+  .visual__dial {
+    width: 150px;
+  }
+
+  .visual__time {
+    font-size: var(--fs-metric);
   }
 
   .visual__slogan {
