@@ -117,11 +117,7 @@
           </label>
           <label class="audit__field">
             {{ ui.result }}
-            <select v-model="draftResult" class="audit__input">
-              <option value="">{{ ui.all }}</option>
-              <option value="success">{{ ui.success }}</option>
-              <option value="failed">{{ ui.failed }}</option>
-            </select>
+            <AppSelect v-model="draftResult" class="audit__select" :options="resultOptions" />
           </label>
           <button class="audit__button audit__button--primary" type="submit">{{ ui.apply }}</button>
           <button class="audit__button" type="button" @click="resetFilters">{{ ui.reset }}</button>
@@ -249,6 +245,8 @@
 
 <script setup lang="ts">
 import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import AppSelect from '@/components/ui/AppSelect.vue'
+import type { SelectOption } from '@/components/ui/select'
 import WorkbenchShell from '@/components/workbench/WorkbenchShell.vue'
 import PulseLineChart from '@/components/workbench/PulseLineChart.vue'
 import { FLUX_STUDIO_THEME_ID, studioThemeRegistry } from '@/dashboard-studio/theme/themeRegistry'
@@ -283,6 +281,11 @@ const query = ref('')
 const draftQuery = ref('')
 const result = ref<OperationResult | ''>('')
 const draftResult = ref<OperationResult | ''>('')
+const resultOptions: readonly SelectOption<OperationResult | ''>[] = [
+  { value: '', label: ui.all },
+  { value: 'success', label: ui.success },
+  { value: 'failed', label: ui.failed },
+]
 const cellIndex = ref(0)
 const preview = shallowRef<AuditHeatCell | null>(null)
 const matrix = useTemplateRef<HTMLDivElement>('matrix')
@@ -506,6 +509,9 @@ function downloadCsv(): void {
 }
 .audit__input[type='search'] {
   width: min(30cqi, 320px);
+}
+.audit__field .audit__select {
+  font-size: var(--fs-caption);
 }
 .audit__button[aria-pressed] {
   border-color: transparent;

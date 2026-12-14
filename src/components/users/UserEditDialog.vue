@@ -95,12 +95,11 @@
 
           <label class="user-dialog__field">
             <span class="user-dialog__label">{{ USER_MANAGEMENT_UI.positionLabel }}</span>
-            <select v-model="positionId" class="user-dialog__input">
-              <option value="">{{ USER_MANAGEMENT_UI.noPosition }}</option>
-              <option v-for="position in positions" :key="position.id" :value="position.id">
-                {{ position.name }} · {{ departmentNames.get(position.departmentId) }}
-              </option>
-            </select>
+            <AppSelect
+              v-model="positionId"
+              class="user-dialog__select"
+              :options="positionOptions"
+            />
           </label>
 
           <p v-if="saveError" class="user-dialog__error" role="alert">{{ saveError }}</p>
@@ -123,6 +122,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onScopeDispose, onMounted, ref } from 'vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
+import AppSelect from '@/components/ui/AppSelect.vue'
 import type { PermissionPosition, PermissionRole, PermissionUserStatus } from '@/data/permissions'
 import { ORGANIZATION } from '@/data/org-departments'
 import { USER_MANAGEMENT_UI, validateUserForm } from '@/data/userManagement'
@@ -149,6 +149,13 @@ const roleIds = ref<string[]>([...(props.user?.roleIds ?? [])])
 const status = ref<PermissionUserStatus>(props.user?.status ?? 'enabled')
 const positionId = ref(props.user?.positionId ?? '')
 const departmentNames = new Map(ORGANIZATION.map((department) => [department.id, department.name]))
+const positionOptions = computed(() => [
+  { value: '', label: USER_MANAGEMENT_UI.noPosition },
+  ...props.positions.map((position) => ({
+    value: position.id,
+    label: `${position.name} · ${departmentNames.get(position.departmentId) ?? ''}`,
+  })),
+])
 const errors = ref<UserFormErrors>({})
 const nameInputRef = ref<HTMLInputElement | null>(null)
 const panelRef = ref<HTMLElement | null>(null)
@@ -349,6 +356,14 @@ function onPanelKeydown(event: KeyboardEvent): void {
 
 .user-dialog__input:focus {
   border-color: var(--c-line-dash);
+}
+
+.user-dialog__form .user-dialog__select {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: var(--r-card);
+  font-size: var(--fs-body);
 }
 
 .user-dialog__options {

@@ -12,20 +12,11 @@
     <div class="users__filters">
       <label>
         {{ ORG_UI.filter }}
-        <select v-model="department">
-          <option value="">{{ ORG_UI.anyDepartment }}</option>
-          <option v-for="item in ORGANIZATION" :key="item.id" :value="item.id">
-            {{ item.name }}
-          </option>
-        </select>
+        <AppSelect v-model="department" :options="departmentOptions" />
       </label>
       <label>
         {{ ORG_UI.status }}
-        <select v-model="status">
-          <option value="">{{ ORG_UI.anyStatus }}</option>
-          <option value="enabled">{{ ORG_UI.enabled }}</option>
-          <option value="disabled">{{ ORG_UI.disabled }}</option>
-        </select>
+        <AppSelect v-model="status" :options="statusOptions" />
       </label>
       <button type="button" @click="resetFilters">{{ USER_MANAGEMENT_UI.reset }}</button>
       <RouterLink v-if="department" :to="{ name: 'departments', query: { department } }">
@@ -68,6 +59,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import AppSelect from '@/components/ui/AppSelect.vue'
 import UserEditDialog from '@/components/users/UserEditDialog.vue'
 import UserTable from '@/components/users/UserTable.vue'
 import WorkbenchShell from '@/components/workbench/WorkbenchShell.vue'
@@ -96,6 +88,15 @@ function resetFilters(): void {
 }
 const status = ref('')
 const feedback = ref('')
+const departmentOptions = computed(() => [
+  { value: '', label: ORG_UI.anyDepartment },
+  ...ORGANIZATION.map((item) => ({ value: item.id, label: item.name })),
+])
+const statusOptions = [
+  { value: '', label: ORG_UI.anyStatus },
+  { value: 'enabled', label: ORG_UI.enabled },
+  { value: 'disabled', label: ORG_UI.disabled },
+]
 const { currentUserId } = useAuth()
 
 const {
@@ -181,7 +182,7 @@ function updateAccount(id: string, mutate: (id: string) => boolean): void {
   flex-wrap: wrap;
   gap: 12px;
 }
-.users__filters :is(select, button) {
+.users__filters :is(.app-select, button) {
   margin-inline-start: 4px;
   padding: 7px 10px;
   border: 1px solid var(--c-line);

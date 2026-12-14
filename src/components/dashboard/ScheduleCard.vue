@@ -33,15 +33,23 @@
           :key="day.date"
           class="schedule__day"
           :class="{ 'is-today': day.today }"
-          :style="{ '--i': index }"
+          :style="{ '--i': index, gridColumn: index + 2, gridRow: 1 }"
         >
           <span class="schedule__weekday">{{ day.weekday }}</span>
           <strong class="schedule__date">{{ day.date }}</strong>
         </div>
 
-        <template v-for="row in CALENDAR.rows" :key="row">
-          <span class="schedule__time">{{ row }}</span>
-          <span v-for="day in monthDays" :key="`${row}-${day.date}`" class="schedule__cell" />
+        <!-- 时间与网格单元都显式落位：事件占了格子，自动流式排布会把后面的标签挤到别的列 -->
+        <template v-for="(row, rowIndex) in CALENDAR.rows" :key="row">
+          <span class="schedule__time" :style="{ gridColumn: 1, gridRow: rowIndex + 2 }">
+            {{ row }}
+          </span>
+          <span
+            v-for="(day, dayIndex) in monthDays"
+            :key="`${row}-${day.date}`"
+            class="schedule__cell"
+            :style="{ gridColumn: dayIndex + 2, gridRow: rowIndex + 2 }"
+          />
         </template>
 
         <article
@@ -280,6 +288,7 @@ function shiftMonth(step: number): void {
 }
 
 .event--light {
+  border: 1px solid var(--c-line);
   background: var(--c-surface);
   box-shadow: 0 10px 22px -18px rgba(23, 23, 26, 0.7);
   --avatar-ring: var(--c-surface);

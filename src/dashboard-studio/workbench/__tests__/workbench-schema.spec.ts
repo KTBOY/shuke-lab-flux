@@ -1,6 +1,6 @@
 /**
  * @Author: zlc
- * @Description: 工作台 Schema 配置单测 —— 六个实例的 id / 类型 / 版本 / 布局逐项按计划表手写，
+ * @Description: 工作台 Schema 配置单测 —— 七个实例的 id / 类型 / 版本 / 布局逐项按计划表手写，
  *               再压非法配置：未注册类型、版本对不上、无配置卡多给字段、指标卡写错 metric，
  *               这些都必须在校验层被拦下，进不了 store。注册与校验读同一份规格表也在这里对一遍。
  */
@@ -34,7 +34,7 @@ describe('createWorkbenchSchema', () => {
     expect(schema.pages[0]?.id).toBe(WORKBENCH_PAGE_ID)
   })
 
-  it('六个实例的 id、类型与桌面布局与计划表逐项一致', () => {
+  it('七个实例的 id、类型与桌面布局与计划表逐项一致', () => {
     const widgets = createWorkbenchSchema().pages[0]?.widgets ?? []
 
     expect(
@@ -50,14 +50,15 @@ describe('createWorkbenchSchema', () => {
       ['login-pulse', WORKBENCH_WIDGET_TYPE.loginPulse, 0, 0, 8, 2],
       ['login-users', WORKBENCH_WIDGET_TYPE.metric, 8, 0, 4, 1],
       ['api-calls', WORKBENCH_WIDGET_TYPE.metric, 8, 1, 4, 1],
-      ['operation-volume', WORKBENCH_WIDGET_TYPE.operationVolume, 0, 2, 4, 1],
-      ['operation-success', WORKBENCH_WIDGET_TYPE.operationSuccess, 4, 2, 4, 1],
-      ['data-scope', WORKBENCH_WIDGET_TYPE.dataScope, 8, 2, 4, 1],
+      ['operation-volume', WORKBENCH_WIDGET_TYPE.operationVolume, 0, 4, 6, 1],
+      ['operation-success', WORKBENCH_WIDGET_TYPE.operationSuccess, 8, 2, 4, 2],
+      ['data-scope', WORKBENCH_WIDGET_TYPE.dataScope, 6, 4, 6, 1],
+      ['schedule', WORKBENCH_WIDGET_TYPE.schedule, 0, 2, 8, 2],
     ])
     expect(widgets.every((widget) => widget.version === 1)).toBe(true)
   })
 
-  it('指标卡靠配置区分口径，其余四类配置为空', () => {
+  it('指标卡靠配置区分口径，其余五类配置为空', () => {
     const byId = new Map(WORKBENCH_INSTANCES.map((widget) => [widget.id, widget]))
 
     expect(byId.get('login-users')?.config).toEqual({ metric: 'login-users' })
@@ -66,9 +67,10 @@ describe('createWorkbenchSchema', () => {
     expect(byId.get('operation-volume')?.config).toEqual({})
     expect(byId.get('operation-success')?.config).toEqual({})
     expect(byId.get('data-scope')?.config).toEqual({})
+    expect(byId.get('schedule')?.config).toEqual({})
   })
 
-  it('窄屏档的列宽只给视图排格子，主卡与分布卡独占一行', () => {
+  it('窄屏档的列宽只给视图排格子，主卡、分布卡与日程独占一行', () => {
     expect(WORKBENCH_TABLET_SPANS).toEqual({
       'login-pulse': 6,
       'login-users': 3,
@@ -76,6 +78,7 @@ describe('createWorkbenchSchema', () => {
       'operation-volume': 3,
       'operation-success': 3,
       'data-scope': 6,
+      schedule: 6,
     })
   })
 })
@@ -174,7 +177,7 @@ describe('validateWorkbenchSchema', () => {
 })
 
 describe('registerWorkbenchWidgets', () => {
-  it('五类 Widget 全部登记，六个实例的类型都能在 Registry 里查到', () => {
+  it('六类 Widget 全部登记，七个实例的类型都能在 Registry 里查到', () => {
     registerWorkbenchWidgets()
 
     expect(studioWidgetRegistry.list().map((definition) => definition.type)).toEqual(

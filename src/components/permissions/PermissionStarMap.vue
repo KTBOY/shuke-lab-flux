@@ -23,18 +23,17 @@
             {{ paused ? directory.resume : directory.pause }}
           </button>
         </template>
-        <select
+        <AppSelect
           v-if="!topology"
-          class="star-map__control"
-          :value="user?.id ?? ''"
+          class="star-map__select"
+          :model-value="user?.id ?? ''"
+          :options="traceOptions"
+          :placeholder="ui.trace"
+          size="sm"
+          shape="pill"
           :aria-label="ui.trace"
           @change="pickUser"
-        >
-          <option disabled value="">{{ ui.trace }}</option>
-          <option v-for="entry in permissionUsers" :key="entry.id" :value="entry.id">
-            {{ entry.name }}
-          </option>
-        </select>
+        />
       </div>
     </header>
 
@@ -242,6 +241,7 @@
 import { computed, nextTick, onMounted, onScopeDispose, ref, useTemplateRef, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AppIcon from '@/components/ui/AppIcon.vue'
+import AppSelect from '@/components/ui/AppSelect.vue'
 import {
   PERMISSION_DIRECTORY_UI as directory,
   PERMISSION_MAP_UI as ui,
@@ -305,9 +305,12 @@ function openEntity(kind: PermissionNodeKind, id: string) {
     void router.push({ query: { ...route.query, branch: undefined, kind, id } })
   }
 }
-function pickUser(event: Event) {
-  openEntity('user', (event.target as HTMLSelectElement).value)
+function pickUser(id: string) {
+  openEntity('user', id)
 }
+const traceOptions = computed(() =>
+  permissionUsers.value.map((entry) => ({ value: entry.id, label: entry.name })),
+)
 const user = computed(() =>
   group.value?.kind === 'user' && selected.value ? getPermissionUser(selected.value.id) : undefined,
 )
@@ -609,7 +612,8 @@ onScopeDispose(() => {
   cursor: default;
 }
 .star-map__control:enabled:hover,
-.star-map__close:hover {
+.star-map__close:hover,
+.star-map__controls .star-map__select:hover:not(:disabled) {
   background: color-mix(in srgb, var(--c-accent) 18%, var(--c-surface));
 }
 .star-map__workspace {

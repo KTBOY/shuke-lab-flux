@@ -1,7 +1,7 @@
 <!--
  * @Author: zlc
- * @Description: 近 7 天操作量卡 —— 七个自然日一列柱条，柱高与标签都来自数据层的日桶；
- *               柱高用固定绘图高度换算成像素，窄卡由容器查询收掉隔日标签。
+ * @Description: 近 7 天操作量卡 —— 七个自然日柱条改用 sk-chart-duo 折纸柱图渲染，
+ *               柱高与柱顶计数来自数据层的日桶；悬停读数与读屏播报同读当前柱，跟随主题与深浅重建。
 -->
 <template>
   <section class="panel volume">
@@ -11,47 +11,24 @@
     </header>
 
     <p v-if="total === 0" class="volume__empty muted">{{ ui.empty }}</p>
-    <ul v-else class="volume__bars">
-      <li v-for="bucket in buckets" :key="bucket.start">
-        <button
-          class="volume__bar"
-          type="button"
-          :aria-label="describe(bucket)"
-          @focus="active = bucket"
-          @pointerenter="active = bucket"
-          @click="active = bucket"
-          @blur="active = null"
-          @pointerleave="active = null"
-        >
-          <span class="volume__plot">
-            <span class="volume__col" :style="{ height: columnHeight(bucket.count) + 'px' }">
-              <span
-                class="volume__failed"
-                :style="{ height: (bucket.count ? (bucket.failed / bucket.count) * 100 : 0) + '%' }"
-              ></span>
-            </span>
-          </span>
-          <span class="label tnum">{{ bucket.label }}</span>
-        </button>
-      </li>
-    </ul>
-
-    <p v-if="total" class="volume__legend label muted" aria-live="polite">
-      <template v-if="active === null"
-        ><span class="volume__key"></span><span class="volume__key volume__failed"></span
-        >{{ ui.legend }}</template
-      >
-      <template v-else>{{ describe(active) }}</template>
-    </p>
+    <template v-else>
+      <div ref="host" class="volume__chart" :style="chartBox"></div>
+      <p class="sr-only" aria-live="polite">{{ readout }}</p>
+    </template>
   </section>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, onScopeDispose, ref, watch } from 'vue'
+import { FoldBarChart } from 'sk-chart-duo'
+import type { FoldBarDatum, ThemePack, TooltipPart } from 'sk-chart-duo'
+import { useColorMode } from '@/composables/useColorMode'
+import { useDashboardTheme } from '@/composables/useDashboardTheme'
 import { useWorkbench } from '@/composables/useWorkbench'
-import type { OperationBucket } from '@/data/workbenchStats'
+import { crestioChartTheme } from '@/data/crestioChartTheme'
 import { WORKBENCH_UI, fillWorkbenchText } from '@/data/workbench'
 import { formatCount } from '@/data/workbenchStats'
+import type { OperationBucket } from '@/data/workbenchStats'
 
 defineOptions({ name: 'Workbench-OperationVolumeCard' })
 
@@ -61,35 +38,164 @@ interface Props {
 
 withDefaults(defineProps<Props>(), { config: () => ({}) })
 
-/** 绘图高度（像素）：柱高按它换算，卡片高度变化时柱形比例不变 */
-const PLOT_HEIGHT = 76
-/** 零条目的日子也留一条底线，七列才看得出「有这一天」 */
-const MIN_COLUMN = 2
+interface VolumeDatum extends FoldBarDatum {
+  ok: number
+  failed: number
+}
 
 const ui = WORKBENCH_UI.operationVolume
 const { snapshot } = useWorkbench()
 
-const active = ref<OperationBucket | null>(null)
-function describe(bucket: OperationBucket): string {
-  return fillWorkbenchText(ui.breakdown, {
-    date: bucket.label,
-    ok: bucket.count - bucket.failed,
-    failed: bucket.failed,
-  })
-}
+/** 图表高度（像素）：设计空间 1 CSS px = 1 单位，顶部留给日期与柱顶计数两行 */
+const CHART_HEIGHT = 132
+const chartBox = { height: `${CHART_HEIGHT}px` }
 
 const buckets = computed(() => snapshot.value.operationVolume.buckets)
 const total = computed(() => snapshot.value.operationVolume.total)
-const peak = computed(() => Math.max(1, ...buckets.value.map((bucket) => bucket.count)))
+const dataKey = computed(() =>
+  buckets.value.map((bucket) => `${bucket.label}:${bucket.count}:${bucket.failed}`).join('|'),
+)
 
-function columnHeight(count: number): number {
-  return Math.max(MIN_COLUMN, Math.round((count / peak.value) * PLOT_HEIGHT))
+function toDatum(bucket: OperationBucket): VolumeDatum {
+  return {
+    label: bucket.label,
+    value: bucket.count,
+    ok: bucket.count - bucket.failed,
+    failed: bucket.failed,
+  }
 }
+
+function readoutOf(datum: FoldBarDatum): string {
+  const volume = datum as VolumeDatum
+  return fillWorkbenchText(ui.breakdown, {
+    date: volume.label,
+    ok: volume.ok,
+    failed: volume.failed,
+  })
+}
+
+const readout = ref('')
+
+function compactTheme(): ThemePack {
+  const pack = crestioChartTheme()
+
+  return {
+    ...pack,
+    tokens: {
+      ...pack.tokens,
+      number: { ...pack.tokens?.number, fontSize: 12, letterSpacing: '-0.2px' },
+      label: { ...pack.tokens?.label, fontSize: 11 },
+      tooltip: { ...pack.tokens?.tooltip, fontSize: 10 },
+    },
+  }
+}
+
+const host = ref<HTMLElement | null>(null)
+let chart: FoldBarChart | null = null
+let observer: ResizeObserver | null = null
+let frame = 0
+let lastWidth = 0
+
+function lastDatum(): VolumeDatum | undefined {
+  const bucket = buckets.value[buckets.value.length - 1]
+  return bucket ? toDatum(bucket) : undefined
+}
+
+function createChart(el: HTMLElement, width: number): FoldBarChart {
+  const data = buckets.value.map(toDatum)
+
+  return new FoldBarChart(el, {
+    data,
+    width,
+    height: CHART_HEIGHT,
+    ariaLabel: ui.title,
+    theme: compactTheme(),
+    padding: { top: 42, right: 4, bottom: 6, left: 4 },
+    stair: { bottomOffset: 2, topOffset: 4 },
+    fold: { run: Math.max(4, Math.round(width / 110)) },
+    axis: { ticks: [] },
+    xAxis: { showGrid: false },
+    state: { defaultActive: Math.max(0, data.length - 1) },
+    valueFormat: (value) => formatCount(value),
+    style: {
+      labelY: 12,
+      numberY: 32,
+      washTop: 42,
+      pill: { enabled: false },
+      fadeMask: { enabled: false },
+    },
+    tooltip: {
+      height: 24,
+      radius: 8,
+      paddingX: 9,
+      offsetY: -28,
+      minY: CHART_HEIGHT - 28,
+      formatter: (datum): TooltipPart[] => [{ text: readoutOf(datum), tone: 'b' }],
+    },
+  })
+}
+
+function mountChart(el: HTMLElement, width: number): void {
+  chart = createChart(el, width)
+  const fallback = lastDatum()
+  readout.value = fallback ? readoutOf(fallback) : ''
+  chart.on('column:enter', (payload) => {
+    readout.value = readoutOf(payload.datum)
+  })
+  chart.on('column:leave', () => {
+    readout.value = fallback ? readoutOf(fallback) : ''
+  })
+}
+
+/** 主题或数据变化时按当前令牌整只重建（库没有换肤接口） */
+function rebuildChart(): void {
+  const el = host.value
+  if (!el || !chart) return
+  chart.destroy()
+  chart = null
+  mountChart(el, lastWidth)
+}
+
+const { themeVersion } = useDashboardTheme()
+watch(themeVersion, rebuildChart)
+
+const { colorModeVersion } = useColorMode()
+watch(colorModeVersion, rebuildChart)
+
+watch(dataKey, rebuildChart)
+
+onMounted(() => {
+  const el = host.value
+  if (!el) return
+
+  /* 入场动画期间卡片带 transform，getBoundingClientRect 会量到缩放后的宽度；clientWidth 是布局宽 */
+  lastWidth = el.clientWidth
+  mountChart(el, lastWidth)
+
+  observer = new ResizeObserver((entries) => {
+    const entry = entries[entries.length - 1]
+    if (!entry) return
+    const { width } = entry.contentRect
+    if (width < 1 || Math.abs(width - lastWidth) < 0.01) return
+    lastWidth = width
+
+    if (frame) cancelAnimationFrame(frame)
+    frame = requestAnimationFrame(() => chart?.resize(width, CHART_HEIGHT))
+  })
+  observer.observe(el)
+})
+
+onScopeDispose(() => {
+  if (frame) cancelAnimationFrame(frame)
+  observer?.disconnect()
+  chart?.destroy()
+  chart = null
+})
 </script>
 
 <style scoped>
 .volume {
-  container-type: inline-size;
+  min-width: 0;
 }
 
 .volume__total {
@@ -98,74 +204,28 @@ function columnHeight(count: number): number {
   font-weight: 500;
 }
 
-.volume__bars {
-  display: grid;
-  flex: 1;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 8px;
-  border-top: 1px solid var(--studio-line);
-  padding-top: 8px;
-}
-
-.volume__bar {
-  height: 100%;
-  width: 100%;
-  align-items: center;
+.volume__chart {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  flex: 1;
+  align-items: center;
   min-width: 0;
-  text-align: center;
 }
 
-.volume__plot {
-  width: 100%;
-  display: flex;
-  flex: 1;
-  align-items: flex-end;
+/* 库给 <svg> 根元素设了 tabindex 以支持键盘切列，压掉点击黑框，键盘聚焦换成琥珀描边 */
+.volume__chart :deep(svg:focus) {
+  outline: none;
 }
 
-.volume__col {
-  width: 100%;
-  overflow: hidden;
-  border-radius: var(--r-control) var(--r-control) 0 0;
-  background: var(--c-tick-soft);
+.volume__chart :deep(svg:focus-visible) {
+  outline: 2px solid var(--c-accent-deep);
+  outline-offset: 2px;
+  border-radius: var(--r-card);
 }
-.volume__bars li:last-child .volume__col {
-  background-image: repeating-linear-gradient(
-    -45deg,
-    transparent 0 3px,
-    var(--studio-line) 3px 5px
-  );
-}
-.volume__bar:is(:hover, :focus) .volume__col {
-  background-color: var(--studio-accent);
-}
-.volume__legend {
-  display: flex;
-  gap: 4px;
-  align-items: center;
-}
-.volume__key {
-  width: 9px;
-  height: 9px;
-  background: var(--c-tick-soft);
-}
-.volume__failed {
-  display: block;
-  background: var(--c-series-red);
-}
+
 .volume__empty {
   display: grid;
   flex: 1;
   place-items: center;
   min-height: 76px;
-}
-
-/* 窄卡收成隔日标签：七列太挤时先保首尾与中间 */
-@container (max-width: 380px) {
-  .volume__bars li:nth-child(even) .label {
-    visibility: hidden;
-  }
 }
 </style>

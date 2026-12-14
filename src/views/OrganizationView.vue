@@ -4,15 +4,7 @@
       <div class="org__controls">
         <label>
           {{ ui.department }}
-          <select
-            class="org__button"
-            :value="department.id"
-            @change="choose(($event.target as HTMLSelectElement).value)"
-          >
-            <option v-for="item in ORGANIZATION" :key="item.id" :value="item.id">
-              {{ item.name }}
-            </option>
-          </select>
+          <AppSelect :model-value="department.id" :options="orgOptions" @change="choose" />
         </label>
         <button
           type="button"
@@ -108,11 +100,7 @@
           /></label>
           <label>
             {{ ui.department }}
-            <select v-model="draft.departmentId" class="org__button">
-              <option v-for="item in ORGANIZATION" :key="item.id" :value="item.id">
-                {{ item.name }}
-              </option>
-            </select>
+            <AppSelect v-model="draft.departmentId" :options="orgOptions" />
           </label>
           <button type="submit" class="org__button">{{ ui.save }}</button>
           <button type="button" class="org__button" @click="cancelEdit">{{ ui.cancel }}</button>
@@ -165,6 +153,7 @@
 <script setup lang="ts">
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
+import AppSelect from '@/components/ui/AppSelect.vue'
 import WorkbenchShell from '@/components/workbench/WorkbenchShell.vue'
 import {
   ORGANIZATION,
@@ -198,6 +187,9 @@ const draft = ref<PermissionPosition | null>(null)
 const pendingRemove = ref<PermissionPosition | null>(null)
 const feedback = ref('')
 const canvas = useTemplateRef<HTMLDivElement>('canvas')
+const orgOptions = computed(() =>
+  ORGANIZATION.map((item) => ({ value: item.id, label: item.name })),
+)
 const nodes = computed(() =>
   ORGANIZATION.map((item) => ({
     ...item,
@@ -313,6 +305,11 @@ function deletePosition(): void {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
+  gap: 8px;
+}
+.org__controls label {
+  display: inline-flex;
+  align-items: center;
   gap: 8px;
 }
 .org__layout {

@@ -6,8 +6,6 @@
  */
 import {
   BRAND,
-  COLOR_LAB_NAV_LABEL,
-  CONTENT_DASHBOARD_NAV_LABEL,
   LOGIN_UI,
   PERMISSIONS_NAV_LABEL,
   USERS_NAV_LABEL,
@@ -322,13 +320,7 @@ export const WORKBENCH_SOURCE: WorkbenchSource = {
 
 type WorkbenchRouteName = Extract<
   (typeof ROUTE_NAME)[keyof typeof ROUTE_NAME],
-  | 'workbench'
-  | 'dashboard'
-  | 'users'
-  | 'permissions'
-  | 'color-lab'
-  | 'login-logs'
-  | 'operation-logs'
+  'workbench' | 'users' | 'permissions' | 'login-logs' | 'operation-logs'
 >
 
 export interface WorkbenchNavItem {
@@ -339,13 +331,11 @@ export interface WorkbenchNavItem {
 
 export const WORKBENCH_NAV: readonly WorkbenchNavItem[] = [
   { label: WORKBENCH_NAV_LABEL, routeName: 'workbench', icon: 'briefcase' },
-  { label: CONTENT_DASHBOARD_NAV_LABEL, routeName: 'dashboard', icon: 'disc' },
   { label: USERS_NAV_LABEL, routeName: 'users', icon: 'people' },
   { label: PERMISSIONS_NAV_LABEL, routeName: 'permissions', icon: 'code-branch' },
   { label: '登录日志', routeName: 'login-logs', icon: 'history' },
   { label: '操作日志', routeName: 'operation-logs', icon: 'paperclip' },
   ...ADMIN_PAGES,
-  { label: COLOR_LAB_NAV_LABEL, routeName: 'color-lab', icon: 'bulb' },
 ]
 
 /* ---------------- 上屏文案 ---------------- */
@@ -364,7 +354,6 @@ export const WORKBENCH_UI = {
   brand: BRAND,
   dashboardName: '登录工作台',
   pageTitle: '工作台',
-  sideNote: '演示工作台 · 无后端',
   greeting: '欢迎回来，{name}',
   /** 问候下面的弱说明：点明身份与持有角色 */
   greetingHint: '{title} · {roles}',
@@ -415,7 +404,6 @@ export const WORKBENCH_UI = {
   operationVolume: {
     title: '近 7 天操作量',
     breakdown: '{date} · 成功 {ok} · 失败 {failed}',
-    legend: '成功 / 失败',
     unit: '次',
     empty: '近 7 天没有操作记录',
   },
@@ -423,6 +411,7 @@ export const WORKBENCH_UI = {
   operationSuccess: {
     title: '操作成功率',
     caliber: '近 24 小时',
+    caption: '成功率',
     count: '操作总数',
     ok: '成功',
     failed: '失败',
@@ -435,6 +424,10 @@ export const WORKBENCH_UI = {
     caliber: '按演示映射去重，共 {total} 人',
     unit: '人',
     empty: '没有可展示的数据范围',
+  },
+
+  schedule: {
+    title: '日程安排',
   },
 
   log: {

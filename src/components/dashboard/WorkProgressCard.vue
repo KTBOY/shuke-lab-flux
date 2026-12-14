@@ -185,7 +185,8 @@ onMounted(() => {
   const el = host.value
   if (!el) return
 
-  lastWidth = el.getBoundingClientRect().width
+  /* 入场动画期间卡片带 transform，getBoundingClientRect 会量到缩放后的宽度；clientWidth 是布局宽 */
+  lastWidth = el.clientWidth
   mountChart(el, lastWidth)
 
   observer = new ResizeObserver((entries) => {
@@ -193,7 +194,7 @@ onMounted(() => {
     if (!entry) return
     const { width } = entry.contentRect
     // 高度是写定的，只有宽度变化才需要重建；否则 resize → 高度变 → RO 再触发会死循环
-    if (width < 1 || Math.abs(width - lastWidth) < 1) return
+    if (width < 1 || Math.abs(width - lastWidth) < 0.01) return
     lastWidth = width
 
     if (frame) cancelAnimationFrame(frame)

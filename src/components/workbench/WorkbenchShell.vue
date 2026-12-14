@@ -5,23 +5,27 @@
 -->
 <template>
   <div class="wb" :class="{ 'wb--closed': !navOpen }">
-    <aside class="wb__side">
-      <span class="wb__brand"><AppIcon name="disc" :size="22" />{{ ui.brand }}</span>
+    <aside
+      class="wb__side"
+      :inert="!navOpen || undefined"
+      :aria-hidden="navOpen ? undefined : 'true'"
+    >
+      <div class="wb__side-inner">
+        <span class="wb__brand"><AppIcon name="disc" :size="22" />{{ ui.brand }}</span>
 
-      <nav id="wb-nav" class="wb__nav" :aria-label="ui.pageTitle">
-        <RouterLink
-          v-for="item in WORKBENCH_NAV"
-          :key="item.routeName"
-          class="wb__link"
-          :class="{ 'is-current': route.name === item.routeName }"
-          :aria-current="route.name === item.routeName ? 'page' : undefined"
-          :to="{ name: item.routeName }"
-        >
-          <AppIcon :name="item.icon" :size="16" />{{ item.label }}
-        </RouterLink>
-      </nav>
-
-      <p class="wb__note label muted">{{ ui.sideNote }}</p>
+        <nav id="wb-nav" class="wb__nav" :aria-label="ui.pageTitle">
+          <RouterLink
+            v-for="item in WORKBENCH_NAV"
+            :key="item.routeName"
+            class="wb__link"
+            :class="{ 'is-current': route.name === item.routeName }"
+            :aria-current="route.name === item.routeName ? 'page' : undefined"
+            :to="{ name: item.routeName }"
+          >
+            <AppIcon :name="item.icon" :size="16" />{{ item.label }}
+          </RouterLink>
+        </nav>
+      </div>
     </aside>
 
     <div class="wb__main">
@@ -34,7 +38,12 @@
           :aria-label="navOpen ? ui.navToggle : ui.navExpand"
           @click="toggleNav"
         >
-          <AppIcon :name="navOpen ? 'chevron-up' : 'chevron-down'" :size="14" />
+          <AppIcon
+            name="chevron-down"
+            :size="14"
+            class="wb__toggle-icon"
+            :class="{ 'is-open': navOpen }"
+          />
         </button>
 
         <strong class="wb__page">{{ pageTitle }}</strong>
@@ -137,26 +146,49 @@ function onLogout(): void {
 .wb {
   --dur-state: 0.2s;
   --ease: ease;
+  --wb-side-width: 216px;
+  --dur-side: 0.3s;
+  --ease-side: cubic-bezier(0.22, 0.61, 0.36, 1);
   display: grid;
-  grid-template-columns: 216px minmax(0, 1fr);
+  grid-template-columns: var(--wb-side-width) minmax(0, 1fr);
   min-height: 100vh;
+  transition: grid-template-columns var(--dur-side) var(--ease-side);
 }
 
+/* 收成等列数轨道 0px，列宽才可插值；内容层固定宽度配合裁剪，避免收起时文字折行 */
 .wb--closed {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.wb--closed .wb__side {
-  display: none;
+  grid-template-columns: 0px minmax(0, 1fr);
 }
 
 .wb__side {
+  min-width: 0;
+  overflow: hidden;
+  background: var(--c-surface);
+  transition: opacity calc(var(--dur-side) * 0.8) var(--ease-side);
+}
+
+.wb__side-inner {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  box-sizing: border-box;
+  width: var(--wb-side-width);
+  height: 100%;
   padding: 18px 14px;
   border-right: 1px solid var(--c-line);
-  background: var(--c-surface);
+  transition:
+    transform var(--dur-side) var(--ease-side),
+    border-color var(--dur-side) var(--ease-side);
+}
+
+.wb--closed .wb__side {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.wb--closed .wb__side-inner {
+  transform: translateX(-18px);
+  border-right-color: transparent;
 }
 
 .wb__brand,
@@ -203,18 +235,33 @@ function onLogout(): void {
   padding-inline-start: 9px;
 }
 
-.wb__note {
-  margin-top: auto;
-}
-
 .wb__main {
   display: flex;
   flex-direction: column;
   gap: 16px;
   min-width: 0;
-  padding: 12px clamp(12px, 2cqi, 24px) 16px;
+  /* 横向留白用断点固定值：视口单位在无头整页截图改视口时会偶发落回下限 */
+  padding: 12px 24px 16px;
   container-type: inline-size;
   container-name: wb;
+}
+
+@media (max-width: 1200px) {
+  .wb__main {
+    padding-inline: 20px;
+  }
+}
+
+@media (max-width: 900px) {
+  .wb__main {
+    padding-inline: 16px;
+  }
+}
+
+@media (max-width: 620px) {
+  .wb__main {
+    padding-inline: 12px;
+  }
 }
 
 .wb__top {
@@ -257,6 +304,14 @@ function onLogout(): void {
   padding: 0;
 }
 
+.wb__toggle-icon {
+  transition: transform var(--dur-side) var(--ease-side);
+}
+
+.wb__toggle-icon.is-open {
+  transform: rotate(180deg);
+}
+
 .wb__round:hover,
 .wb__search:hover,
 .wb__logout:hover {
@@ -292,13 +347,30 @@ function onLogout(): void {
 }
 
 @media (max-width: 900px) {
+  /* 窄屏侧栏落在主区上方：用 0fr / 1fr 行高开合，内容层保留 min-height: 0 才收得干净 */
   .wb {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 1fr auto;
+    transition: grid-template-rows var(--dur-side) var(--ease-side);
   }
 
-  .wb__side {
+  .wb--closed {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 0fr auto;
+  }
+
+  .wb__side-inner {
+    width: auto;
+    height: auto;
+    min-height: 0;
+    padding: 18px 14px;
     border-right: 0;
     border-bottom: 1px solid var(--c-line);
+  }
+
+  .wb--closed .wb__side-inner {
+    transform: translateY(-10px);
+    border-bottom-color: transparent;
   }
 
   /* 窄屏顶栏收掉姓名，搜索、外观切换与退出都留在原位 */

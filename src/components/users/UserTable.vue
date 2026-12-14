@@ -197,15 +197,15 @@
     <footer class="user-table__pagination">
       <label class="user-table__page-size">
         <span>{{ USER_MANAGEMENT_UI.pageSizeLabel }}</span>
-        <select
+        <AppSelect
           class="user-table__select"
-          :value="pageSize"
+          :model-value="pageSize"
+          :options="PAGE_SIZE_OPTIONS"
+          size="sm"
+          shape="pill"
           :aria-label="USER_MANAGEMENT_UI.pageSizeLabel"
           @change="onPageSizeChange"
-        >
-          <option :value="5">5</option>
-          <option :value="10">10</option>
-        </select>
+        />
       </label>
 
       <nav class="user-table__pages" :aria-label="USER_MANAGEMENT_UI.pageNavigationLabel">
@@ -245,10 +245,17 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
+import AppSelect from '@/components/ui/AppSelect.vue'
+import type { SelectOption } from '@/components/ui/select'
 import { USER_MANAGEMENT_UI } from '@/data/userManagement'
 import type { ManagedUserRow, UserSortDirection, UserSortKey } from '@/data/userManagement'
 
 defineOptions({ name: 'Users-UserTable' })
+
+const PAGE_SIZE_OPTIONS: readonly SelectOption<number>[] = [
+  { value: 5, label: '5' },
+  { value: 10, label: '10' },
+]
 
 interface Props {
   rows: ManagedUserRow[]
@@ -308,8 +315,8 @@ function onSearchInput(event: Event): void {
   emit('update:query', (event.target as HTMLInputElement).value)
 }
 
-function onPageSizeChange(event: Event): void {
-  emit('update:page-size', Number((event.target as HTMLSelectElement).value))
+function onPageSizeChange(size: number): void {
+  emit('update:page-size', size)
 }
 
 function confirmDelete(id: string): void {
@@ -641,14 +648,9 @@ function confirmDelete(id: string): void {
   font-size: var(--fs-mini);
 }
 
-.user-table__select {
-  min-height: 32px;
-  padding: 0 8px;
-  border: 1px solid var(--c-line);
-  border-radius: var(--r-pill);
-  background: var(--c-surface);
-  color: var(--c-ink);
-  font: inherit;
+.user-table__page-size .user-table__select {
+  height: 32px;
+  padding: 0 10px;
 }
 
 .user-table__pages {

@@ -22,10 +22,25 @@
     </template>
     <section class="tools" @input="rememberEdit">
       <template v-if="kind === 'settings'">
+        <FluxStudio embedded />
         <div class="panel tools__panel tools__setting">
           <div>
-            <h2>{{ ui.account }}</h2>
-            <p class="muted">{{ ui.passwordHint }}</p>
+            <h2>{{ ui.appearance }}</h2>
+            <p class="muted">
+              {{ ui.current }} · {{ appearanceText(preference) }}
+              <template v-if="preference === 'system'">({{ appearanceText(colorMode) }})</template>
+            </p>
+          </div>
+          <div class="tools__row" role="group" :aria-label="ui.appearance">
+            <label v-for="mode in APPEARANCES" :key="mode.id" class="tools__button">
+              <input
+                v-model="draftColor"
+                class="sr-only"
+                type="radio"
+                name="appearance"
+                :value="mode.id"
+              />{{ mode.label }}
+            </label>
           </div>
         </div>
         <div class="panel tools__panel tools__setting">
@@ -45,22 +60,8 @@
         </div>
         <div class="panel tools__panel tools__setting">
           <div>
-            <h2>{{ ui.appearance }}</h2>
-            <p class="muted">
-              {{ ui.current }} · {{ appearanceText(preference) }}
-              <template v-if="preference === 'system'">({{ appearanceText(colorMode) }})</template>
-            </p>
-          </div>
-          <div class="tools__row" role="group" :aria-label="ui.appearance">
-            <label v-for="mode in APPEARANCES" :key="mode.id" class="tools__button">
-              <input
-                v-model="draftColor"
-                class="sr-only"
-                type="radio"
-                name="appearance"
-                :value="mode.id"
-              />{{ mode.label }}
-            </label>
+            <h2>{{ ui.account }}</h2>
+            <p class="muted">{{ ui.passwordHint }}</p>
           </div>
         </div>
       </template>
@@ -214,6 +215,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch, nextTick, onScopeDispose, useTemplateRef } from 'vue'
+import FluxStudio from '@/components/flux/FluxStudio.vue'
 import WorkbenchShell from '@/components/workbench/WorkbenchShell.vue'
 import { useColorMode } from '@/composables/useColorMode'
 import {
@@ -379,7 +381,9 @@ function finishEdit(message: string) {
   void nextTick(() => {
     const target =
       lastEdit?.type === 'radio'
-        ? lastEdit.closest('.tools__row')?.querySelector<HTMLInputElement>(':checked')
+        ? lastEdit
+            .closest('.tools__row')
+            ?.querySelector<HTMLInputElement>('input[type="radio"]:checked')
         : lastEdit?.getClientRects().length
           ? lastEdit
           : (grid.value?.querySelector<HTMLButtonElement>('[aria-expanded="true"]') ??

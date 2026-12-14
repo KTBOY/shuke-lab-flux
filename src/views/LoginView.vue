@@ -16,29 +16,18 @@
 
         <div class="login__field">
           <label class="label" for="login-user">{{ LOGIN_UI.userLabel }}</label>
-          <span class="login__control">
-            <select
-              id="login-user"
-              ref="userSelectRef"
-              v-model="selectedUserId"
-              class="login__input"
-              :disabled="phase !== 'idle'"
-              :aria-invalid="Boolean(userError)"
-              :aria-describedby="userError ? 'login-user-error' : undefined"
-              @change="userError = ''"
-            >
-              <option value="" disabled>{{ LOGIN_UI.userPlaceholder }}</option>
-              <option v-for="user in loginUsers" :key="user.id" :value="user.id">
-                {{ user.name }} ·
-                {{
-                  rolesOfUser(user)
-                    .map((role) => role.name)
-                    .join(' / ')
-                }}
-              </option>
-            </select>
-            <AppIcon name="chevron-down" :size="14" class="login__control-icon" />
-          </span>
+          <AppSelect
+            id="login-user"
+            ref="userSelectRef"
+            v-model="selectedUserId"
+            class="login__select"
+            :options="userOptions"
+            :placeholder="LOGIN_UI.userPlaceholder"
+            :disabled="phase !== 'idle'"
+            :aria-invalid="Boolean(userError)"
+            :aria-describedby="userError ? 'login-user-error' : undefined"
+            @change="userError = ''"
+          />
           <p v-if="userError" id="login-user-error" class="login__error" role="alert">
             {{ userError }}
           </p>
@@ -153,7 +142,7 @@
 import { computed, onScopeDispose, ref, shallowRef } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import LoginVisual from '@/components/login/LoginVisual.vue'
-import AppIcon from '@/components/ui/AppIcon.vue'
+import AppSelect from '@/components/ui/AppSelect.vue'
 import {
   DEMO_LOGIN_USER_ID,
   POST_LOGIN_FALLBACK,
@@ -205,11 +194,19 @@ interface PendingSubmit {
 
 const pending = shallowRef<PendingSubmit | null>(null)
 
-const userSelectRef = ref<HTMLSelectElement | null>(null)
+const userSelectRef = ref<{ focus: () => void } | null>(null)
 const passwordRef = ref<HTMLInputElement | null>(null)
 const captchaRef = ref<HTMLInputElement | null>(null)
 
 const loginUsers = computed(() => permissionUsers.value.filter((user) => user.status === 'enabled'))
+const userOptions = computed(() =>
+  loginUsers.value.map((user) => ({
+    value: user.id,
+    label: `${user.name} · ${rolesOfUser(user)
+      .map((role) => role.name)
+      .join(' / ')}`,
+  })),
+)
 const selectedUser = computed(() => getPermissionUser(selectedUserId.value) ?? null)
 
 const statusText = computed(() => {
@@ -428,20 +425,6 @@ function onQuickEntry(): void {
   gap: 6px;
 }
 
-.login__control {
-  position: relative;
-  display: block;
-}
-
-.login__control-icon {
-  position: absolute;
-  top: 50%;
-  right: 14px;
-  transform: translateY(-50%);
-  color: var(--c-ink-3);
-  pointer-events: none;
-}
-
 .login__input {
   width: 100%;
   height: 46px;
@@ -457,10 +440,13 @@ function onQuickEntry(): void {
     background-color 0.25s ease;
 }
 
-select.login__input {
-  padding-right: 40px;
-  appearance: none;
-  cursor: pointer;
+.login__form .login__select {
+  width: 100%;
+  height: 46px;
+  padding: 0 14px;
+  border-radius: var(--r-control);
+  background: var(--c-canvas);
+  font-size: var(--fs-body);
 }
 
 .login__input:focus-visible {

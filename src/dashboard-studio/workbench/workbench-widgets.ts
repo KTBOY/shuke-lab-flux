@@ -1,10 +1,11 @@
 /**
  * @Author: zlc
- * @Description: 工作台 Widget 注册 —— 五类卡片一次登记进 Studio Registry。
- *               组件用静态引入、loader 返回 Promise：五张卡留在工作台路由 chunk 里，
+ * @Description: 工作台 Widget 注册 —— 六类卡片一次登记进 Studio Registry。
+ *               组件用静态引入、loader 返回 Promise：七张卡留在工作台路由 chunk 里，
  *               宿主照常走加载 / 错误 / 重试三态。注册可重复调用（replace），路由重进不会抛。
  */
 import type { Component } from 'vue'
+import ScheduleCard from '@/components/dashboard/ScheduleCard.vue'
 import DataScopeCard from '@/components/workbench/DataScopeCard.vue'
 import LoginPulseCard from '@/components/workbench/LoginPulseCard.vue'
 import OperationSuccessCard from '@/components/workbench/OperationSuccessCard.vue'
@@ -20,6 +21,7 @@ const LOADERS: Readonly<Record<WorkbenchWidgetType, () => Promise<Component>>> =
   'workbench-operation-volume': () => Promise.resolve(OperationVolumeCard),
   'workbench-operation-success': () => Promise.resolve(OperationSuccessCard),
   'workbench-data-scope': () => Promise.resolve(DataScopeCard),
+  'workbench-schedule': () => Promise.resolve(ScheduleCard),
 }
 
 export function registerWorkbenchWidgets(): void {

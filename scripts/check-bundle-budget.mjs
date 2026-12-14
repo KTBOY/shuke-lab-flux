@@ -3,6 +3,8 @@
  * 包体预算断言：构建产物超预算就以非零码退出，接在 npm run build 末尾当门禁。
  * 口径只量 JS 与 CSS（gzip level 9），字体与图片不计入——它们换不动 3D / 玻璃拟态这类改动。
  * 2026-12-11 增加审计日志、组织图和配置工具的懒加载路由，总量预算随页面范围调整。
+ * 2026-12-14 工作台接入日程卡、操作量图改用 sk-chart-duo，总量预算随工作台范围调整。
+ * 2026-12-15 新增 AppSelect 基础下拉并替换全部原生 select、补充侧栏收起动画，预算随基础组件与过渡样式调整。
  * 单文件上限继续约束入口与共享依赖，避免把管理页面代码推入首页首包。
  * 用法：npm run budget:check   （需先 npm run build）
  */
@@ -17,9 +19,9 @@ const DIST = resolve(ROOT, 'dist')
 
 const KIB = 1024
 const BUDGET = {
-  jsTotalGzip: 145 * KIB,
+  jsTotalGzip: 150 * KIB,
   jsChunkGzip: 85 * KIB,
-  cssTotalGzip: 29 * KIB,
+  cssTotalGzip: 32 * KIB,
 }
 
 async function collect(dir) {

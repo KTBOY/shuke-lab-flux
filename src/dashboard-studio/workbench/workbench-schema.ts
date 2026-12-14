@@ -24,11 +24,12 @@ export const WORKBENCH_WIDGET_TYPE = {
   operationVolume: 'workbench-operation-volume',
   operationSuccess: 'workbench-operation-success',
   dataScope: 'workbench-data-scope',
+  schedule: 'workbench-schedule',
 } as const
 
 export type WorkbenchWidgetType = (typeof WORKBENCH_WIDGET_TYPE)[keyof typeof WORKBENCH_WIDGET_TYPE]
 
-/** 配置口径：指标卡认 metric，另外四类必须给空配置 */
+/** 配置口径：指标卡认 metric，另外五类必须给空配置 */
 export type WorkbenchWidgetConfig = 'none' | 'metric'
 
 export interface WorkbenchWidgetSpec {
@@ -59,21 +60,28 @@ export const WORKBENCH_WIDGET_SPECS: readonly WorkbenchWidgetSpec[] = [
     version: 1,
     title: WORKBENCH_UI.operationVolume.title,
     config: 'none',
-    defaultLayout: { w: 4, h: 1 },
+    defaultLayout: { w: 6, h: 1 },
   },
   {
     type: WORKBENCH_WIDGET_TYPE.operationSuccess,
     version: 1,
     title: WORKBENCH_UI.operationSuccess.title,
     config: 'none',
-    defaultLayout: { w: 4, h: 1 },
+    defaultLayout: { w: 4, h: 2 },
   },
   {
     type: WORKBENCH_WIDGET_TYPE.dataScope,
     version: 1,
     title: WORKBENCH_UI.dataScope.title,
     config: 'none',
-    defaultLayout: { w: 4, h: 1 },
+    defaultLayout: { w: 6, h: 1 },
+  },
+  {
+    type: WORKBENCH_WIDGET_TYPE.schedule,
+    version: 1,
+    title: WORKBENCH_UI.schedule.title,
+    config: 'none',
+    defaultLayout: { w: 8, h: 2 },
   },
 ]
 
@@ -118,21 +126,28 @@ const INSTANCE_INPUTS: readonly WorkbenchInstanceInput[] = [
     id: 'operation-volume',
     type: WORKBENCH_WIDGET_TYPE.operationVolume,
     config: {},
-    layout: [0, 2, 4, 1],
+    layout: [0, 4, 6, 1],
     tabletSpan: 3,
   },
   {
     id: 'operation-success',
     type: WORKBENCH_WIDGET_TYPE.operationSuccess,
     config: {},
-    layout: [4, 2, 4, 1],
+    layout: [8, 2, 4, 2],
     tabletSpan: 3,
   },
   {
     id: 'data-scope',
     type: WORKBENCH_WIDGET_TYPE.dataScope,
     config: {},
-    layout: [8, 2, 4, 1],
+    layout: [6, 4, 6, 1],
+    tabletSpan: 6,
+  },
+  {
+    id: 'schedule',
+    type: WORKBENCH_WIDGET_TYPE.schedule,
+    config: {},
+    layout: [0, 2, 8, 2],
     tabletSpan: 6,
   },
 ]

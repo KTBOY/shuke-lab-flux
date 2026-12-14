@@ -5,7 +5,7 @@
  *               全部纯函数、无副作用，组件只负责渲染与执行；问答只读 permissions.ts
  *               的映射与派生，数据里没有的权限一律答不出，不猜不编。
  */
-import { CONTENT_DASHBOARD_NAV_LABEL, WORKBENCH_NAV_LABEL } from '@/data/dashboard'
+import { WORKBENCH_NAV_LABEL } from '@/data/dashboard'
 import { ADMIN_PAGES } from '@/data/admin-pages'
 import { FLUX_THEMES } from '@/data/fluxThemes'
 import type { IconName } from '@/data/icons'
@@ -127,15 +127,6 @@ const PAGE_ITEMS: CommandItem[] = [
     icon: 'history',
     keywords: '操作日志 请求 参数 耗时 审计 audit operation logs',
     routeName: 'operation-logs',
-  },
-  {
-    id: 'page:dashboard',
-    kind: 'page',
-    label: CONTENT_DASHBOARD_NAV_LABEL,
-    hint: '内容与运营指标总览',
-    icon: 'briefcase',
-    keywords: '内容仪表盘 仪表盘 内容 运营 首页 dashboard content',
-    routeName: 'dashboard',
   },
   {
     id: 'page:users',

@@ -7,19 +7,27 @@ function openTools(kind: 'settings' | 'dictionary') {
   return mount(ConsoleToolsView, {
     attachTo: document.body,
     props: { kind },
-    global: { stubs: { WorkbenchShell: { template: '<main><slot /></main>' } } },
+    global: {
+      stubs: {
+        WorkbenchShell: { template: '<main><slot /></main>' },
+        RouterLink: { template: '<a><slot /></a>' },
+        FluxStudio: { template: '<section class="studio-stub" />' },
+      },
+    },
   })
 }
 
 afterEach(() => {
   vi.unstubAllGlobals()
   document.body.replaceChildren()
+  document.documentElement.removeAttribute('style')
+  localStorage.clear()
 })
 
 describe('编辑操作栏关闭后的键盘焦点', () => {
   it('放弃外观草稿后回到当前生效的选项', async () => {
     const view = openTools('settings')
-    const radios = view.findAll('input[type="radio"]')
+    const radios = view.findAll('input[name="appearance"]')
     await radios[1].setValue()
     await view.findAll('.tools__commit button')[1].trigger('click')
     await nextTick()
@@ -39,6 +47,14 @@ describe('编辑操作栏关闭后的键盘焦点', () => {
     await nextTick()
     expect(document.activeElement).toBe(buttons[2].element)
     expect(buttons[2].attributes('aria-expanded')).toBe('true')
+    view.unmount()
+  })
+})
+
+describe('参数配置 · 主题', () => {
+  it('主题区直接内嵌颜色实验室界面', () => {
+    const view = openTools('settings')
+    expect(view.find('.studio-stub').exists()).toBe(true)
     view.unmount()
   })
 })

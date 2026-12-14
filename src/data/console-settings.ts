@@ -51,7 +51,7 @@ export const SETTINGS_UI = {
   current: '当前生效',
   entries: '项',
   reset: '已放弃更改',
-  description: '管理本浏览器里的演示偏好。',
+  description: '管理本浏览器里的演示偏好与全站主题。',
   appearance: '默认外观',
   captcha: '演示登录验证码',
   captchaHint: '保存后在下次打开演示登录时生效。',

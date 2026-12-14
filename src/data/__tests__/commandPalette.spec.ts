@@ -19,7 +19,7 @@ describe('searchCommands', () => {
     expect(groups.map((group) => group.id)).toEqual(['page', 'action'])
     const labels = flattenGroups(groups).map((item) => item.label)
     expect(labels).toContain('工作台')
-    expect(labels).toContain('内容仪表盘')
+    expect(labels).not.toContain('内容仪表盘')
     expect(labels).toContain('权限星图')
     expect(labels).toContain('颜色实验室')
     expect(labels).toContain('切换深色 / 浅色模式')
@@ -28,13 +28,13 @@ describe('searchCommands', () => {
     expect(labels).toContain('应用主题 AURORA')
   })
 
-  it('搜「工作台」与「仪表盘」各命中一个独立页面入口，互不串台', () => {
+  it('搜「工作台」命中工作台页面；隐藏的内容仪表盘不再出现在页面目录', () => {
     const workbench = flattenGroups(searchCommands('工作台'))
     expect(workbench.some((item) => item.id === 'page:workbench')).toBe(true)
     expect(workbench.some((item) => item.id === 'page:dashboard')).toBe(false)
 
     const dashboard = flattenGroups(searchCommands('仪表盘'))
-    expect(dashboard.some((item) => item.id === 'page:dashboard')).toBe(true)
+    expect(dashboard.some((item) => item.id === 'page:dashboard')).toBe(false)
     expect(dashboard.some((item) => item.id === 'page:workbench')).toBe(false)
   })
 
