@@ -1,54 +1,47 @@
 <template>
-  <WorkbenchShell>
+  <WorkbenchShell :subtitle="kind === 'departments' ? ui.description : ui.positionsDescription">
+    <template v-if="kind === 'departments'" #modes>
+      <div class="org__controls">
+        <label>
+          {{ ui.department }}
+          <select
+            class="org__button"
+            :value="department.id"
+            @change="choose(($event.target as HTMLSelectElement).value)"
+          >
+            <option v-for="item in ORGANIZATION" :key="item.id" :value="item.id">
+              {{ item.name }}
+            </option>
+          </select>
+        </label>
+        <button
+          type="button"
+          class="org__button"
+          :aria-label="ui.zoomOut"
+          :disabled="zoom <= 0.8"
+          @click="zoom -= 0.2"
+        >
+          −
+        </button>
+        <button type="button" class="org__button" :aria-label="ui.zoomReset" @click="zoom = 1">
+          <span class="tnum">{{ Math.round(zoom * 100) }}%</span>
+        </button>
+        <button
+          type="button"
+          class="org__button"
+          :aria-label="ui.zoomIn"
+          :disabled="zoom >= 1.4"
+          @click="zoom += 0.2"
+        >
+          +
+        </button>
+      </div>
+    </template>
     <section class="org">
-      <header>
-        <h1 class="org__title">{{ title }}</h1>
-        <p>{{ kind === 'departments' ? ui.description : ui.positionsDescription }}</p>
-      </header>
       <template v-if="kind === 'departments'">
-        <div class="org__controls">
-          <label>
-            {{ ui.department }}
-            <select
-              class="org__button"
-              :value="department.id"
-              @change="choose(($event.target as HTMLSelectElement).value)"
-            >
-              <option v-for="item in ORGANIZATION" :key="item.id" :value="item.id">
-                {{ item.name }}
-              </option>
-            </select>
-          </label>
-          <button
-            type="button"
-            class="org__button"
-            :aria-label="ui.zoomOut"
-            :disabled="zoom <= 0.8"
-            @click="zoom -= 0.2"
-          >
-            −
-          </button>
-          <button type="button" class="org__button" :aria-label="ui.zoomReset" @click="zoom = 1">
-            <span class="tnum">{{ Math.round(zoom * 100) }}%</span>
-          </button>
-          <button
-            type="button"
-            class="org__button"
-            :aria-label="ui.zoomIn"
-            :disabled="zoom >= 1.4"
-            @click="zoom += 0.2"
-          >
-            +
-          </button>
-        </div>
-        <div class="org__layout">
-          <div class="org__canvas panel">
-            <div
-              class="org__graph"
-              :style="{ width: zoom * 100 + '%' }"
-              role="group"
-              :aria-label="ui.graph"
-            >
+        <div class="org__layout panel">
+          <div class="org__canvas" ref="canvas">
+            <div class="org__graph" :style="{ '--zoom': zoom }" role="group" :aria-label="ui.graph">
               <svg
                 class="org__edges"
                 viewBox="0 0 800 300"
@@ -56,35 +49,43 @@
                 aria-hidden="true"
               >
                 <path v-for="edge in edges" :key="edge.id" :d="edge.d" class="org__edge" />
-                <path v-if="tracePath" :d="tracePath" class="org__edge org__edge--active" />
-                <path
-                  v-if="tracePath"
-                  :key="department.id"
-                  :d="tracePath"
-                  pathLength="100"
-                  class="org__pulse"
-                />
+                <g v-if="tracePath" :key="department.id">
+                  <path :d="tracePath" pathLength="100" class="org__edge org__edge--active" />
+                  <path :d="tracePath" pathLength="100" class="org__pulse" />
+                </g>
               </svg>
               <button
-                v-for="item in ORGANIZATION"
+                v-for="item in nodes"
                 :key="item.id"
+                :class="{ 'is-parent': path.includes(item.department) }"
+                :data-branch="item.branch"
+                :data-department="item.id"
                 class="org__node"
                 type="button"
                 :style="{ left: item.x / 8 + '%', top: item.y / 3 + '%' }"
                 :aria-pressed="item.id === department.id"
                 @click="choose(item.id)"
               >
-                {{ item.name }}
+                <strong>{{ item.name }}</strong
+                ><small>{{ item.leadName }}</small
+                ><span>{{ item.total }} {{ ui.people }}</span>
               </button>
             </div>
           </div>
-          <section class="panel org__card" aria-live="polite">
+          <section class="org__card org__summary" aria-live="polite">
             <h2>{{ department.name }}</h2>
-            <p>{{ path.map((item) => item.name).join(' › ') }}</p>
+            <p v-if="path.length > 1" class="label muted">
+              {{ path.map((item) => item.name).join(' › ') }}
+            </p>
             <p>{{ ui.lead }} · {{ departmentLead(department) }}</p>
-            <h3>{{ ui.members }}</h3>
+            <h3>{{ ui.members }} · {{ members.length }} {{ ui.people }}</h3>
             <ul v-if="members.length">
-              <li v-for="user in members" :key="user.id">{{ user.name }} · {{ user.title }}</li>
+              <li v-for="user in members" :key="user.id">
+                <span aria-hidden="true">{{ user.name.slice(0, 1) }}</span
+                ><span
+                  >{{ user.name }}<small>{{ user.title }}</small></span
+                >
+              </li>
             </ul>
             <p v-else>{{ ui.empty }}</p>
             <RouterLink :to="{ name: ROUTE_NAME.users, query: { department: department.id } }">{{
@@ -162,10 +163,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import WorkbenchShell from '@/components/workbench/WorkbenchShell.vue'
-import { ADMIN_PAGES } from '@/data/console-settings'
 import {
   ORGANIZATION,
   ORG_UI,
@@ -189,7 +189,7 @@ interface Props {
   kind: 'departments' | 'positions'
 }
 
-const props = defineProps<Props>()
+defineProps<Props>()
 const ui = ORG_UI
 const route = useRoute()
 const router = useRouter()
@@ -197,9 +197,28 @@ const zoom = ref(1)
 const draft = ref<PermissionPosition | null>(null)
 const pendingRemove = ref<PermissionPosition | null>(null)
 const feedback = ref('')
-const title = computed(() => ADMIN_PAGES.find((page) => page.routeName === props.kind)?.label ?? '')
+const canvas = useTemplateRef<HTMLDivElement>('canvas')
+const nodes = computed(() =>
+  ORGANIZATION.map((item) => ({
+    ...item,
+    department: item,
+    branch: departmentPath(item)[1]?.id ?? item.id,
+    total: departmentMembers(item.id).length,
+    leadName: departmentLead(item),
+  })),
+)
 const department = computed(
   () => ORGANIZATION.find((item) => item.id === route.query.department) ?? ORGANIZATION[0],
+)
+watch(
+  [department, zoom, canvas],
+  () => {
+    const surface = canvas.value
+    if (!surface) return
+    surface.scrollTop = (surface.scrollHeight * department.value.y) / 300 - surface.clientHeight / 2
+    surface.scrollLeft = (surface.scrollWidth * department.value.x) / 800 - surface.clientWidth / 2
+  },
+  { flush: 'post' },
 )
 const path = computed(() => departmentPath(department.value))
 const tracePath = computed(() =>
@@ -227,7 +246,9 @@ const edges = ORGANIZATION.flatMap((item) => {
 
 function edgeTurn(from: OrgDepartment, to: OrgDepartment): string {
   const middle = (from.y + to.y) / 2
-  return ['V', middle, 'H', to.x, 'V', to.y].join(' ')
+  const bend = Math.sign(to.x - from.x) * 7
+  if (!bend) return 'V' + to.y
+  return `V${middle - 7} q0 7 ${bend} 7 H${to.x - bend} q${bend} 0 ${bend} 7 V${to.y}`
 }
 
 function edgePath(from: OrgDepartment, to: OrgDepartment): string {
@@ -235,7 +256,7 @@ function edgePath(from: OrgDepartment, to: OrgDepartment): string {
 }
 
 function choose(id: string): void {
-  void router.replace({ name: 'departments', query: { department: id } })
+  void router.replace({ name: 'departments', query: { ...route.query, department: id } })
 }
 
 function editPosition(position?: PermissionPosition): void {
@@ -279,17 +300,15 @@ function deletePosition(): void {
 
 <style scoped>
 .org {
-  --dur-path: 0.72s;
+  --dur-state: 0.2s;
+  --dur-path: 0.86s;
   --ease-org: cubic-bezier(0.2, 0.7, 0.3, 1);
   display: grid;
   gap: 12px;
   min-width: 0;
   font-size: var(--fs-body);
 }
-.org__title {
-  font-size: var(--fs-kpi);
-  font-weight: 550;
-}
+
 .org__controls {
   display: flex;
   align-items: center;
@@ -297,19 +316,24 @@ function deletePosition(): void {
   gap: 8px;
 }
 .org__layout {
+  min-width: 0;
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(170px, 1fr);
-  gap: 10px;
-  align-items: start;
+  grid-template-columns: minmax(205px, 23%) minmax(0, 1fr);
+  background: var(--c-surface);
+  overflow: hidden;
 }
 .org__canvas {
+  grid-area: 1/2;
   overflow: auto;
-  padding: 4px;
+  max-height: clamp(400px, 100dvh - 168px, 670px);
+  background: radial-gradient(var(--c-line) 0.8px, transparent 1px) center/18px 18px;
 }
 .org__graph {
   position: relative;
-  min-width: 540px;
-  height: 300px;
+  width: calc(100% * var(--zoom));
+  min-width: calc(636px * var(--zoom));
+  height: calc(clamp(400px, 100dvh - 168px, 670px) * var(--zoom));
+  margin: auto;
 }
 .org__edges {
   position: absolute;
@@ -322,51 +346,145 @@ function deletePosition(): void {
   fill: none;
   stroke: var(--c-tick-soft);
   stroke-width: 1;
-  vector-effect: non-scaling-stroke;
 }
 .org__edge--active {
   stroke: var(--c-accent-deep);
-  stroke-width: 3;
+  /* pathLength 与虚线同在图形坐标内，宽高缩放后仍能走完最后一段。 */
+  stroke-width: 2;
+  stroke-dasharray: 100;
+  animation: org-path var(--dur-path) var(--ease-org) both;
 }
 .org__pulse {
   stroke: var(--c-ink);
   stroke-width: 4;
   stroke-linecap: round;
-  stroke-dasharray: 1 110;
-  animation: org-trace var(--dur-path) var(--ease-org) forwards;
+  stroke-dasharray: 0.6 110;
+  animation: org-trace var(--dur-path) var(--ease-org) both;
 }
 .org__button,
 .org__node {
-  padding: 6px 10px;
+  padding: 7px 12px;
   border: 1px solid var(--c-line);
-  border-radius: var(--r-pill);
+  border-radius: var(--r-control);
   background: var(--c-surface);
   color: var(--c-ink);
 }
 .org__node {
+  --branch: var(--c-series-blue);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px;
+  align-items: center;
+  width: clamp(124px, 13cqi, 160px);
+  padding: 11px 9px;
   position: absolute;
-  transform: translate(-50%, -50%);
-  white-space: nowrap;
-  box-shadow: var(--sd-float);
+  transform: translate(-50%, -50%) scale(var(--zoom));
+  text-align: left;
+  box-shadow: var(--sd-panel);
+  transition:
+    box-shadow var(--dur-state) ease,
+    border-color var(--dur-state) ease;
 }
-.org__node[aria-pressed='true'] {
+.org__node[data-branch='platform'] {
+  --branch: var(--c-accent-deep);
+}
+.org__node[data-branch='finance'] {
+  --branch: var(--c-series-violet);
+}
+.org__node::before {
+  content: '';
+  position: absolute;
+  inset: 10px auto 10px 4px;
+  width: 3px;
+  background: var(--branch);
+  border-radius: var(--r-pill);
+}
+.org__node strong {
+  grid-column: 1/-1;
+  padding-left: 4px;
+}
+.org__node small {
+  padding-left: 4px;
+  font-size: var(--fs-label);
+  opacity: 0.8;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.org__node span {
+  font-size: var(--fs-mini);
+  border-radius: var(--r-pill);
+  padding: 2px 6px;
+  background: color-mix(in srgb, var(--branch) 25%, var(--c-surface));
+  color: var(--c-ink);
+}
+.org__node[data-branch='studio'] {
+  --branch: var(--c-heat);
   background: var(--c-dark);
   color: var(--c-on-dark);
+}
+.org__node:hover,
+.org__node.is-parent {
+  border-color: var(--c-accent-deep);
+}
+.org__node[aria-pressed='true'] {
+  border-color: var(--c-series-blue);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--c-series-blue) 26%, transparent),
+    var(--sd-float);
 }
 .org__button:disabled {
   opacity: 0.55;
 }
 .org__card {
-  padding: 12px;
+  padding: 16px;
   display: grid;
-  gap: 8px;
+  gap: 12px;
+  align-content: start;
 }
-.org__card li {
-  padding-bottom: 4px;
+.org__summary {
+  border-right: 1px solid var(--c-line);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.org__summary h2 {
+  font-size: var(--fs-title);
+}
+.org__summary h3 {
+  padding-top: 16px;
+  border-top: 1px solid var(--c-line);
+  font-size: var(--fs-caption);
+}
+.org__summary li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.org__summary li span:first-child {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--c-series-violet) 20%, var(--c-surface));
+}
+.org__summary ul {
+  padding: 0;
+  margin: 0;
+}
+.org__summary small {
+  display: block;
+  color: var(--c-ink-3);
+  font-size: var(--fs-label);
 }
 .org__card a {
   color: var(--c-ink);
   text-decoration: underline;
+}
+.org__summary a {
+  font-size: var(--fs-caption);
 }
 .org__table-wrap {
   overflow: auto;
@@ -381,9 +499,27 @@ function deletePosition(): void {
   padding: 6px;
 }
 
-@container wb (max-width: 770px) {
+@container wb (max-width: 870px) {
   .org__layout {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .org__canvas {
+    grid-area: auto;
+  }
+  .org__graph {
+    height: calc(320px * var(--zoom));
+  }
+  .org__summary {
+    border-right: 0;
+    border-top: 1px solid var(--c-line);
+  }
+}
+@keyframes org-path {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
   }
 }
 
@@ -391,8 +527,12 @@ function deletePosition(): void {
   from {
     stroke-dashoffset: 1;
   }
+  85% {
+    opacity: 1;
+  }
   to {
     stroke-dashoffset: -101;
+    opacity: 0;
   }
 }
 </style>

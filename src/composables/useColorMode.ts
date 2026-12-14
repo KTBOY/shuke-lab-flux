@@ -33,12 +33,13 @@ function readStoredColorMode(): ColorMode | null {
   }
 }
 
-function writeStoredColorMode(mode: ColorPreference): void {
+function writeStoredColorMode(mode: ColorPreference): boolean {
   try {
     if (mode === 'system') window.localStorage.removeItem(COLOR_MODE_STORAGE_KEY)
     else window.localStorage.setItem(COLOR_MODE_STORAGE_KEY, mode)
+    return true
   } catch {
-    /* 忽略：持久化失败只意味着刷新不恢复，不能把切换本身拖垮 */
+    return false
   }
 }
 
@@ -56,7 +57,7 @@ export interface UseColorMode {
   colorModeVersion: Ref<number>
   /** 手动切换到指定模式：写 data-theme 属性 + 落盘 + 版本自增；已是该模式则什么都不做 */
   setColorMode: (mode: ColorMode) => void
-  setColorPreference: (mode: ColorPreference) => void
+  setColorPreference: (mode: ColorPreference) => boolean
   updateSystemPreference: (dark: boolean) => void
   /** 在深浅之间翻转 */
   toggleColorMode: () => void
@@ -77,12 +78,13 @@ export function useColorMode(): UseColorMode {
     setColorPreference(mode)
   }
 
-  function setColorPreference(mode: ColorPreference): void {
-    if (mode === preference.value) return
+  function setColorPreference(mode: ColorPreference): boolean {
+    if (mode === preference.value) return true
     preference.value = mode
-    writeStoredColorMode(mode)
+    const persisted = writeStoredColorMode(mode)
     const resolved = mode === 'system' ? systemPreferredMode() : mode
     if (resolved !== colorMode.value) applyMode(resolved)
+    return persisted
   }
 
   function updateSystemPreference(dark: boolean): void {

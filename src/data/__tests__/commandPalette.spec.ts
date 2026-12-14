@@ -9,6 +9,7 @@ import {
   answerSummary,
   flattenGroups,
   isQuestionLike,
+  isQuestionStart,
   searchCommands,
 } from '@/data/commandPalette'
 
@@ -167,5 +168,17 @@ describe('answerPermissionQuestion', () => {
     }
     /* 问「谁」但点不到任何菜单，同样兜底 */
     expect(answerPermissionQuestion('谁负责打扫卫生？')?.type).toBe('unknown')
+  })
+})
+describe('提问入口', () => {
+  it.each(['?', '？', ' ？ ', '  ?  '])('单独的 %s 不生成未知答案', (input) => {
+    expect(isQuestionStart(input)).toBe(true)
+    expect(answerPermissionQuestion(input)).toBeNull()
+  })
+  it('区分搜索、完整问题和无法匹配的问题', () => {
+    expect(isQuestionStart('')).toBe(false)
+    expect(isQuestionStart('权限')).toBe(false)
+    expect(answerPermissionQuestion('?谁能导出数据？')?.type).toBe('who-can')
+    expect(answerPermissionQuestion('谁能去月球？')?.type).toBe('unknown')
   })
 })

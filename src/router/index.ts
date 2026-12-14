@@ -9,7 +9,7 @@ import type { RouteRecordRaw } from 'vue-router'
 import AppShell from '@/layouts/AppShell.vue'
 import FluxStudioView from '@/views/FluxStudioView.vue'
 import { guardVerdict, useAuth } from '@/composables/useAuth'
-import { ADMIN_PAGES } from '@/data/console-settings'
+import { ADMIN_PAGES } from '@/data/admin-pages'
 
 /** 路由名收口在此，组件只引用常量，不散写字面量路径 */
 export const ROUTE_NAME = {
@@ -86,14 +86,14 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'users',
         name: ROUTE_NAME.users,
-        meta: { requiresAuth: true },
+        meta: { requiresAuth: true, workbenchShell: true },
         // 用户管理与表格组件只在点进去时才要下载，与仪表盘同一懒加载口径
         component: () => import('@/views/UserManagementView.vue'),
       },
       {
         path: 'permissions',
         name: ROUTE_NAME.permissions,
-        meta: { requiresAuth: true },
+        meta: { requiresAuth: true, workbenchShell: true },
         // 星图组件只在点进去时才要下载，与仪表盘同一懒加载口径
         component: () => import('@/views/PermissionMapView.vue'),
       },

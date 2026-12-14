@@ -150,6 +150,15 @@ describe('窗口与桶', () => {
   it('自然日桶的标签按样本时区排，跨时区运行结果不变', () => {
     const buckets = dailyBuckets(WORKBENCH_SOURCE.operationEvents, 7)
 
+    for (const bucket of buckets) {
+      const day = WORKBENCH_SOURCE.operationEvents.filter(
+        (event) => event.occurredAt >= bucket.start && event.occurredAt < bucket.start + 86_400_000,
+      )
+      expect(bucket.failed).toBe(day.filter((event) => event.result === 'failed').length)
+      expect(bucket.count - bucket.failed).toBe(
+        day.filter((event) => event.result === 'success').length,
+      )
+    }
     expect(buckets.map((bucket) => bucket.label)).toEqual([
       '12/03',
       '12/04',

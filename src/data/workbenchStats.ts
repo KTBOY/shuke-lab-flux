@@ -224,25 +224,28 @@ export function buildBuckets<T extends { occurredAt: number }>(
   })
 }
 
-/** 按自然日分桶（固定天数窗口）：近 7 天操作量用 */
-export function dailyBuckets<T extends { occurredAt: number }>(
-  records: readonly T[],
+export interface OperationBucket extends WorkbenchBucket {
+  failed: number
+}
+
+/** 近 7 天操作量和失败条数共用相同的自然日边界。 */
+export function dailyBuckets(
+  records: readonly OperationEvent[],
   days: number,
   asOf: number = WORKBENCH_ANCHOR_MS,
-): WorkbenchBucket[] {
+): OperationBucket[] {
   const { from, to } = daysWindow(days, asOf)
-  const counts = new Array<number>(days).fill(0)
-
+  const buckets = Array.from({ length: days }, (_, index) => {
+    const start = from + index * DAY_MS
+    return { start, count: 0, failed: 0, label: formatDay(start) }
+  })
   for (const record of records) {
     if (record.occurredAt < from || record.occurredAt >= to) continue
-    const index = Math.floor((record.occurredAt - from) / DAY_MS)
-    if (index >= 0 && index < counts.length) counts[index] += 1
+    const bucket = buckets[Math.floor((record.occurredAt - from) / DAY_MS)]
+    bucket.count++
+    if (record.result === 'failed') bucket.failed++
   }
-
-  return counts.map((count, index) => {
-    const start = from + index * DAY_MS
-    return { start, count, label: formatDay(start) }
-  })
+  return buckets
 }
 
 /* ---------------- 主卡汇总 ---------------- */
@@ -363,7 +366,7 @@ export interface WorkbenchSnapshot {
   onlineUsers: number
   /** 近 24 小时接口调用条数 */
   apiCalls: number
-  operationVolume: { total: number; buckets: readonly WorkbenchBucket[] }
+  operationVolume: { total: number; buckets: readonly OperationBucket[] }
   operationSuccess: WorkbenchSuccessRate
   dataScopes: readonly WorkbenchScopeRow[]
   dataScopeUsers: number

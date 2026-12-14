@@ -12,23 +12,45 @@
 
     <p v-if="total === 0" class="volume__empty muted">{{ ui.empty }}</p>
     <ul v-else class="volume__bars">
-      <li v-for="bucket in buckets" :key="bucket.start" class="volume__bar">
-        <span class="volume__plot">
-          <span class="volume__col" :style="{ height: `${columnHeight(bucket.count)}px` }"></span>
-        </span>
-        <span class="label tnum">{{ bucket.label }}</span>
-        <span class="sr-only">{{ bucket.count }} {{ ui.unit }}</span>
+      <li v-for="bucket in buckets" :key="bucket.start">
+        <button
+          class="volume__bar"
+          type="button"
+          :aria-label="describe(bucket)"
+          @focus="active = bucket"
+          @pointerenter="active = bucket"
+          @click="active = bucket"
+          @blur="active = null"
+          @pointerleave="active = null"
+        >
+          <span class="volume__plot">
+            <span class="volume__col" :style="{ height: columnHeight(bucket.count) + 'px' }">
+              <span
+                class="volume__failed"
+                :style="{ height: (bucket.count ? (bucket.failed / bucket.count) * 100 : 0) + '%' }"
+              ></span>
+            </span>
+          </span>
+          <span class="label tnum">{{ bucket.label }}</span>
+        </button>
       </li>
     </ul>
 
-    <p class="label muted">{{ ui.caliber }}</p>
+    <p v-if="total" class="volume__legend label muted" aria-live="polite">
+      <template v-if="active === null"
+        ><span class="volume__key"></span><span class="volume__key volume__failed"></span
+        >{{ ui.legend }}</template
+      >
+      <template v-else>{{ describe(active) }}</template>
+    </p>
   </section>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useWorkbench } from '@/composables/useWorkbench'
-import { WORKBENCH_UI } from '@/data/workbench'
+import type { OperationBucket } from '@/data/workbenchStats'
+import { WORKBENCH_UI, fillWorkbenchText } from '@/data/workbench'
 import { formatCount } from '@/data/workbenchStats'
 
 defineOptions({ name: 'Workbench-OperationVolumeCard' })
@@ -47,6 +69,15 @@ const MIN_COLUMN = 2
 const ui = WORKBENCH_UI.operationVolume
 const { snapshot } = useWorkbench()
 
+const active = ref<OperationBucket | null>(null)
+function describe(bucket: OperationBucket): string {
+  return fillWorkbenchText(ui.breakdown, {
+    date: bucket.label,
+    ok: bucket.count - bucket.failed,
+    failed: bucket.failed,
+  })
+}
+
 const buckets = computed(() => snapshot.value.operationVolume.buckets)
 const total = computed(() => snapshot.value.operationVolume.total)
 const peak = computed(() => Math.max(1, ...buckets.value.map((bucket) => bucket.count)))
@@ -58,16 +89,12 @@ function columnHeight(count: number): number {
 
 <style scoped>
 .volume {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  height: 100%;
-  padding: 16px;
   container-type: inline-size;
 }
 
 .volume__total {
-  font-size: var(--fs-title);
+  font-size: var(--fs-body);
+  color: var(--studio-ink-muted);
   font-weight: 500;
 }
 
@@ -75,10 +102,15 @@ function columnHeight(count: number): number {
   display: grid;
   flex: 1;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 6px;
+  gap: 8px;
+  border-top: 1px solid var(--studio-line);
+  padding-top: 8px;
 }
 
 .volume__bar {
+  height: 100%;
+  width: 100%;
+  align-items: center;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -87,6 +119,7 @@ function columnHeight(count: number): number {
 }
 
 .volume__plot {
+  width: 100%;
   display: flex;
   flex: 1;
   align-items: flex-end;
@@ -94,10 +127,34 @@ function columnHeight(count: number): number {
 
 .volume__col {
   width: 100%;
-  border-radius: 4px 4px 0 0;
-  background: var(--studio-accent);
+  overflow: hidden;
+  border-radius: var(--r-control) var(--r-control) 0 0;
+  background: var(--c-tick-soft);
 }
-
+.volume__bars li:last-child .volume__col {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent 0 3px,
+    var(--studio-line) 3px 5px
+  );
+}
+.volume__bar:is(:hover, :focus) .volume__col {
+  background-color: var(--studio-accent);
+}
+.volume__legend {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.volume__key {
+  width: 9px;
+  height: 9px;
+  background: var(--c-tick-soft);
+}
+.volume__failed {
+  display: block;
+  background: var(--c-series-red);
+}
 .volume__empty {
   display: grid;
   flex: 1;
@@ -107,8 +164,8 @@ function columnHeight(count: number): number {
 
 /* 窄卡收成隔日标签：七列太挤时先保首尾与中间 */
 @container (max-width: 380px) {
-  .volume__bar:nth-child(even) .label {
-    display: none;
+  .volume__bars li:nth-child(even) .label {
+    visibility: hidden;
   }
 }
 </style>

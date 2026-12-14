@@ -11,6 +11,7 @@
 
       <section
         class="cmdk__panel"
+        @keydown.tab="containTab"
         role="dialog"
         aria-modal="true"
         :aria-label="COMMAND_PALETTE_UI.dialogAriaLabel"
@@ -30,9 +31,24 @@
           <kbd class="cmdk__kbd">ESC</kbd>
         </div>
 
-        <div class="cmdk__body">
+        <div class="cmdk__body" ref="body">
+          <div v-if="!query.trim() || starting" class="cmdk__examples">
+            <button
+              v-for="(example, i) in COMMAND_PALETTE_UI.exampleQuestions"
+              :key="example"
+              type="button"
+              class="cmdk__example"
+              :class="{ 'is-active': starting && i === activeIndex }"
+              :data-row-index="starting ? i : undefined"
+              @mousemove="starting && (activeIndex = i)"
+              @click="askExample(example)"
+            >
+              {{ example }}
+            </button>
+          </div>
+          <p v-if="starting" class="cmdk__sub" role="status">{{ COMMAND_PALETTE_UI.askHint }}</p>
           <!-- 问答态：结论句 + 链路条 / 清单 chips / 兜底示例 -->
-          <div v-if="answer" class="cmdk__answer">
+          <div v-else-if="answer" class="cmdk__answer">
             <p class="cmdk__group-title">
               <AppIcon name="bulb" :size="13" />
               <span>{{ COMMAND_PALETTE_UI.answerTitle }}</span>
@@ -120,17 +136,6 @@
 
           <!-- 搜索态：分组结果 / 空状态 / 问答入口 -->
           <template v-else>
-            <div v-if="!query" class="cmdk__examples">
-              <button
-                v-for="example in COMMAND_PALETTE_UI.exampleQuestions"
-                :key="example"
-                type="button"
-                class="cmdk__example"
-                @click="askExample(example)"
-              >
-                {{ example }}
-              </button>
-            </div>
             <div v-for="group in indexedGroups" :key="group.id" class="cmdk__group">
               <p class="cmdk__group-title">{{ group.label }}</p>
               <button
@@ -191,6 +196,7 @@ import {
   answerSummary,
   flattenGroups,
   isQuestionLike,
+  isQuestionStart,
   searchCommands,
 } from '@/data/commandPalette'
 import type { CommandGroup, CommandItem, PermissionAnswer } from '@/data/commandPalette'
@@ -214,26 +220,36 @@ const askMode = ref(false)
 const inputRef = ref<HTMLInputElement | null>(null)
 
 /** 打开瞬间把焦点还给谁：关闭时归还，避免键盘用户丢失上下文 */
-let lastFocused: HTMLElement | null = null
+let lastFocused: HTMLElement | SVGElement | null = null
+let previousOverflow = ''
 
+const body = ref<HTMLElement | null>(null)
+const starting = computed(() => isQuestionStart(query.value))
 const answer = computed<PermissionAnswer | null>(() => {
   const text = query.value.trim()
-  if (text === '') return null
+  if (text === '' || starting.value) return null
   if (askMode.value) return answerPermissionQuestion(text) ?? { type: 'unknown' }
   return isQuestionLike(text) ? answerPermissionQuestion(text) : null
 })
 
 const summary = computed(() => (answer.value ? answerSummary(answer.value) : ''))
 
-const groups = computed<CommandGroup[]>(() => (answer.value ? [] : searchCommands(query.value)))
+const groups = computed<CommandGroup[]>(() =>
+  answer.value || starting.value ? [] : searchCommands(query.value),
+)
 const flatItems = computed(() => flattenGroups(groups.value))
 
 /** 搜索无果且输入非空时，给一条「用问答试试」的入口行（排在全部结果之后） */
 const showAskEntry = computed(
-  () => !answer.value && query.value.trim() !== '' && flatItems.value.length === 0,
+  () =>
+    !starting.value && !answer.value && query.value.trim() !== '' && flatItems.value.length === 0,
 )
 const askEntryIndex = computed(() => flatItems.value.length)
-const totalSelectable = computed(() => flatItems.value.length + (showAskEntry.value ? 1 : 0))
+const totalSelectable = computed(() =>
+  starting.value
+    ? COMMAND_PALETTE_UI.exampleQuestions.length
+    : flatItems.value.length + (showAskEntry.value ? 1 : 0),
+)
 
 /** 模板渲染用的带全局序号分组：键盘选中态按摊平顺序走，分组只是视觉层 */
 const indexedGroups = computed(() => {
@@ -245,20 +261,23 @@ const indexedGroups = computed(() => {
 })
 
 watch(query, () => {
+  if (body.value) body.value.scrollTop = 0
   activeIndex.value = 0
   if (query.value.trim() === '') askMode.value = false
 })
 
 watch(isPaletteOpen, (open) => {
   if (open) {
-    lastFocused = document.activeElement as HTMLElement | null
+    const trigger = document.activeElement
+    lastFocused = trigger instanceof HTMLElement || trigger instanceof SVGElement ? trigger : null
+    previousOverflow = document.documentElement.style.overflow
     query.value = ''
     activeIndex.value = 0
     askMode.value = false
     document.documentElement.style.overflow = 'hidden'
     void nextTick(() => inputRef.value?.focus())
   } else {
-    document.documentElement.style.overflow = ''
+    document.documentElement.style.overflow = previousOverflow
     lastFocused?.focus?.()
     lastFocused = null
   }
@@ -269,6 +288,7 @@ function enterAskMode(): void {
 }
 
 function exitAskMode(): void {
+  if (isQuestionLike(query.value)) query.value = ''
   askMode.value = false
   void nextTick(() => inputRef.value?.focus())
 }
@@ -311,7 +331,11 @@ function openEntity(kind: 'user' | 'role' | 'menu', id: string): void {
 }
 
 function runActive(): void {
-  if (answer.value) return
+  if (starting.value) return askExample(COMMAND_PALETTE_UI.exampleQuestions[activeIndex.value])
+  if (answer.value) {
+    body.value?.querySelector<HTMLButtonElement>('button')?.focus()
+    return
+  }
   if (showAskEntry.value && activeIndex.value === askEntryIndex.value) {
     enterAskMode()
     return
@@ -331,7 +355,22 @@ function moveActive(step: number): void {
   })
 }
 
+function containTab(event: KeyboardEvent): void {
+  const last = body.value?.querySelectorAll('button')
+  const end = last?.[last.length - 1] ?? inputRef.value
+  if (event.shiftKey ? event.target === inputRef.value : event.target === end) {
+    event.preventDefault()
+    ;(event.shiftKey ? end : inputRef.value)?.focus()
+  }
+}
+
 function onInputKeydown(event: KeyboardEvent): void {
+  if (event.isComposing || event.keyCode === 229) return
+  if (answer.value && event.key === 'ArrowDown') {
+    event.preventDefault()
+    runActive()
+    return
+  }
   if (event.key === 'ArrowDown') {
     event.preventDefault()
     moveActive(1)
@@ -346,6 +385,7 @@ function onInputKeydown(event: KeyboardEvent): void {
 
 /** 全局键：⌘K / Ctrl+K 开关面板，Esc 关闭（面板打开时） */
 function onGlobalKeydown(event: KeyboardEvent): void {
+  if (event.isComposing || event.keyCode === 229) return
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
     event.preventDefault()
     togglePalette()
@@ -355,7 +395,13 @@ function onGlobalKeydown(event: KeyboardEvent): void {
 }
 
 document.addEventListener('keydown', onGlobalKeydown)
-onScopeDispose(() => document.removeEventListener('keydown', onGlobalKeydown))
+onScopeDispose(() => {
+  document.removeEventListener('keydown', onGlobalKeydown)
+  if (isPaletteOpen.value) {
+    document.documentElement.style.overflow = previousOverflow
+    closePalette()
+  }
+})
 </script>
 
 <style scoped>
@@ -370,14 +416,16 @@ onScopeDispose(() => document.removeEventListener('keydown', onGlobalKeydown))
 }
 
 .cmdk.is-open {
+  /* 打开时立即参与焦点导航，避免全局减弱动效的极短过渡挡住首次 focus。 */
   visibility: visible;
-  transition-delay: 0s;
+  transition-property: none;
 }
 
 .cmdk__backdrop {
   position: absolute;
   inset: 0;
-  background: rgba(23, 23, 26, 0.34);
+  background: color-mix(in srgb, var(--c-dark) 24%, transparent);
+  backdrop-filter: blur(5px);
   opacity: 0;
   transition: opacity 0.2s ease;
 }
@@ -392,14 +440,12 @@ onScopeDispose(() => document.removeEventListener('keydown', onGlobalKeydown))
   flex-direction: column;
   width: min(620px, calc(100vw - 32px));
   max-height: min(72vh, 640px);
-  margin: 11vh auto 0;
+  margin: 15vh auto 0;
   overflow: hidden;
   border: 1px solid var(--c-hairline);
   border-radius: var(--r-panel);
-  /* 半透暖面 + 背景模糊出玻璃感；深色下令牌自动换深面，不写死浅色 */
-  background: var(--c-surface-warm);
-  backdrop-filter: blur(16px);
-  box-shadow: 0 24px 48px -24px rgba(23, 23, 26, 0.45);
+  background: var(--c-surface);
+  box-shadow: var(--sd-panel);
   opacity: 0;
   transform: translateY(-12px) scale(0.98);
   transition:
@@ -410,6 +456,12 @@ onScopeDispose(() => document.removeEventListener('keydown', onGlobalKeydown))
 .cmdk.is-open .cmdk__panel {
   opacity: 1;
   transform: none;
+}
+
+.cmdk__search,
+.cmdk__input {
+  /* 两层都继承 visibility，减弱动效时也需同步可见。 */
+  transition-property: none;
 }
 
 .cmdk__search {
@@ -452,6 +504,7 @@ onScopeDispose(() => document.removeEventListener('keydown', onGlobalKeydown))
 }
 
 .cmdk__body {
+  overscroll-behavior: contain;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -622,7 +675,9 @@ onScopeDispose(() => document.removeEventListener('keydown', onGlobalKeydown))
   transition: border-color 0.14s ease;
 }
 
+.cmdk__example.is-active,
 .cmdk__example:hover {
+  background: color-mix(in srgb, var(--c-accent) 18%, var(--c-surface));
   border-color: var(--c-line-dash);
 }
 

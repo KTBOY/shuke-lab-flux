@@ -1,19 +1,5 @@
 import type { ColorPreference } from '@/composables/useColorMode'
 
-export const ADMIN_PAGES = [
-  { routeName: 'departments', label: '部门管理', hint: '查看部门层级与成员路径', icon: 'network' },
-  { routeName: 'menus', label: '菜单管理', hint: '按导航分组查看菜单授权', icon: 'link' },
-  { routeName: 'positions', label: '岗位管理', hint: '查看部门成员与岗位', icon: 'people' },
-  { routeName: 'dictionary', label: '字典管理', hint: '维护演示枚举和状态', icon: 'link' },
-  { routeName: 'settings', label: '参数配置', hint: '设置外观与演示验证码', icon: 'gear' },
-  {
-    routeName: 'code-generator',
-    label: '代码生成',
-    hint: '生成 Vue 表格与表单示例',
-    icon: 'code-branch',
-  },
-] as const
-
 export const APPEARANCES: readonly { id: ColorPreference; label: string }[] = [
   { id: 'light', label: '浅色' },
   { id: 'dark', label: '深色' },
@@ -61,6 +47,10 @@ export interface DictionaryGroup {
 }
 
 export const SETTINGS_UI = {
+  dictionaryHint: '按分组编辑显示名称和启用状态。',
+  current: '当前生效',
+  entries: '项',
+  reset: '已放弃更改',
   description: '管理本浏览器里的演示偏好。',
   appearance: '默认外观',
   captcha: '演示登录验证码',
@@ -74,7 +64,7 @@ export const SETTINGS_UI = {
   discard: '放弃',
   save: '保存更改',
   saved: '已保存',
-  sessionOnly: '已应用到当前浏览器会话，存储不可用。',
+  sessionOnly: '浏览器存储不可用，部分更改仅在本次会话生效。',
   collection: '字典样本',
   table: '字典表格',
   value: '显示名称',
@@ -140,24 +130,38 @@ function readDictionaryEdits(): DictionaryGroup[] {
 
 export function loadDictionary(): DictionaryGroup[] {
   const saved = readDictionaryEdits()
-  return DICTIONARY_GROUPS.map((group) => ({
-    ...group,
-    items: group.items.map((item) => ({
-      ...item,
-      ...saved.find((edit) => edit.id === group.id)?.items.find((edit) => edit.id === item.id),
-    })),
-  }))
+  return DICTIONARY_GROUPS.map((group) => {
+    const matches = saved.filter((entry) => entry.id === group.id)
+    const rows = matches.length === 1 ? matches[0].items : []
+    const items = group.items.map((item) => {
+      const match = rows.find((row) => row.id === item.id)
+      return match
+        ? { id: item.id, label: match.label.trim(), enabled: match.enabled }
+        : { ...item }
+    })
+    // 部分存档与新增默认项合并后仍需校验，不能带入重名或重复编码。
+    const valid = new Set(rows.map((row) => row.id)).size === rows.length && validDictionary(items)
+    return { ...group, items: valid ? items : group.items.map((item) => ({ ...item })) }
+  })
 }
 
 export function validDictionary(items: readonly DictionaryEdit[]): boolean {
   const labels = items.map((item) => item.label.trim())
-  return labels.every(Boolean) && new Set(labels).size === items.length
+  return (
+    labels.length > 0 &&
+    labels.every((label) => label.length > 0 && label.length <= 30) &&
+    new Set(labels).size === items.length
+  )
 }
 
 export function saveDictionary(groups: DictionaryGroup[]): boolean {
-  dictionaryOverride = groups
+  if (!groups.length || groups.some((group) => !validDictionary(group.items))) return false
+  dictionaryOverride = groups.map((group) => ({
+    ...group,
+    items: group.items.map((item) => ({ ...item, label: item.label.trim() })),
+  }))
   try {
-    localStorage.setItem(DICTIONARY_KEY, JSON.stringify(groups))
+    localStorage.setItem(DICTIONARY_KEY, JSON.stringify(dictionaryOverride))
     return true
   } catch {
     return false

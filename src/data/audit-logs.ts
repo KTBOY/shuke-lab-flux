@@ -1,7 +1,7 @@
 import { USER_BY_ID } from '@/data/permissions'
 import { WORKBENCH_SOURCE } from '@/data/workbench'
 import type { LoginEvent, OperationEvent, OperationResult } from '@/data/workbench'
-import { formatDateTime, formatDay, formatHour } from '@/data/workbenchStats'
+import { formatDateTime, formatDay, formatHour, recordsInWindow } from '@/data/workbenchStats'
 import type { WorkbenchWindow } from '@/data/workbenchStats'
 
 export type AuditKind = 'login' | 'operation'
@@ -53,6 +53,11 @@ export const AUDIT_UI = {
   heatmap: '热力',
   trend: '趋势',
   heatmapHint: '选择小时格查看计数，方向键可在格子间切换。',
+  peak: '高峰',
+  levels: ['0', '1', '2–3', '4+'],
+  withFailures: '含失败',
+  records: '条记录',
+  record: '记录编号',
   dayHour: '日期 / 小时',
   times: '次',
   detail: '查看详情',
@@ -117,7 +122,25 @@ export function auditRecordColumns(record: AuditRecord): string[] {
   ]
 }
 
+export function filterAuditRecords(
+  source: readonly AuditRecord[],
+  window: WorkbenchWindow,
+  query: string,
+  result: OperationResult | '',
+): AuditRecord[] {
+  const keyword = query.trim().toLowerCase()
+  return recordsInWindow(source, window.from, window.to)
+    .filter(
+      (record) =>
+        (!result || record.result === result) &&
+        [record.actor, record.source, record.action].join(' ').toLowerCase().includes(keyword),
+    )
+    .sort((a, b) => b.occurredAt - a.occurredAt || b.id.localeCompare(a.id))
+}
+
 export interface AuditHeatCell {
+  readonly failures: number
+  readonly level: number
   readonly start: number
   readonly count: number
   readonly label: string
@@ -130,15 +153,25 @@ export function auditHeatmap(
   const hourMs = 3_600_000
   const hours = Math.ceil((window.to - window.from) / hourMs)
   const counts = new Array<number>(hours).fill(0)
+  const failures = new Array<number>(hours).fill(0)
   for (const record of records) {
     if (record.occurredAt < window.from || record.occurredAt >= window.to) continue
     const hour = Math.floor((record.occurredAt - window.from) / hourMs)
     counts[hour] += 1
+    if (record.result === 'failed') failures[hour] += 1
   }
   return Array.from({ length: Math.ceil(hours / 24) }, (_, day) =>
     counts.slice(day * 24, day * 24 + 24).map((count, index) => {
       const start = window.from + (day * 24 + index) * hourMs
-      return { start, count, label: formatDay(start) + ' ' + formatHour(start) }
+      // 固定分档让同样的次数在各个周期保持同色，避免单小时峰值冲淡其他时段。
+      const level = count >= 4 ? 3 : count >= 2 ? 2 : count
+      return {
+        start,
+        count,
+        level,
+        failures: failures[day * 24 + index],
+        label: formatDay(start) + ' ' + formatHour(start),
+      }
     }),
   )
 }

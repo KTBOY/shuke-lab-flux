@@ -100,7 +100,10 @@
                 </span>
               </div>
             </td>
-            <td class="user-table__menu-count tnum">{{ row.menuCount }}</td>
+            <td class="user-table__menu-count tnum">
+              <span class="user-table__count-label">{{ USER_MANAGEMENT_UI.menuCountColumn }}</span>
+              {{ row.menuCount }}
+            </td>
             <td>
               <span
                 class="user-table__status"
@@ -318,8 +321,9 @@ function confirmDelete(id: string): void {
 <style scoped>
 .user-table {
   --dur-fast: 0.16s;
+  background: var(--c-surface);
   min-width: 0;
-  padding: clamp(14px, 2.4cqi, 22px);
+  padding: 16px;
   overflow: hidden;
 }
 
@@ -367,7 +371,7 @@ function confirmDelete(id: string): void {
 }
 
 .user-table__search-input::placeholder {
-  color: var(--c-ink-4);
+  color: var(--c-ink-3);
 }
 
 .user-table__toolbar-side {
@@ -476,9 +480,8 @@ function confirmDelete(id: string): void {
   height: 38px;
   border: 1px solid var(--c-line);
   border-radius: 50%;
-  background: var(--c-accent-soft);
-  /* accent-soft 在深色下仍是浅黄底，文字要用不随模式翻转的深墨色，深浅两套都保对比 */
-  color: var(--c-dark);
+  background: color-mix(in srgb, var(--c-accent) 17%, var(--c-surface));
+  color: var(--c-ink);
   font-size: var(--fs-title);
   font-weight: 500;
 }
@@ -531,9 +534,8 @@ function confirmDelete(id: string): void {
   padding: 4px 10px;
   border: 1px solid var(--c-line);
   border-radius: var(--r-pill);
-  background: var(--c-accent-soft);
-  /* 同头像：浅黄底在深色下不翻转，文字固定用深墨色 */
-  color: var(--c-dark);
+  background: color-mix(in srgb, var(--c-accent) 17%, var(--c-surface));
+  color: var(--c-ink);
   font-size: var(--fs-mini);
   white-space: nowrap;
 }
@@ -687,6 +689,67 @@ function confirmDelete(id: string): void {
   border-color: var(--c-dark);
   background: var(--c-dark);
   color: var(--c-on-dark);
+}
+
+.user-table__count-label {
+  display: none;
+}
+
+/* 在窄工作区内保留两项排序，状态和编辑操作与账号一起呈现。 */
+@container wb (max-width: 820px) {
+  .user-table__table,
+  .user-table__table thead,
+  .user-table__table tbody {
+    display: block;
+    min-width: 0;
+  }
+  .user-table__table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+    padding: 12px;
+  }
+  .user-table__table thead tr {
+    background: var(--c-surface-card);
+  }
+  .user-table__table tbody tr + tr {
+    border-top: 1px solid var(--c-line);
+  }
+  .user-table__table th:not(:has(button)) {
+    display: none;
+  }
+  .user-table__table th,
+  .user-table__table td {
+    padding: 0;
+    border: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .user-table__user,
+  .user-table__actions,
+  .user-table__confirm {
+    min-width: 0;
+  }
+  .user-table__title,
+  .user-table__name,
+  .user-table__chip {
+    white-space: normal;
+  }
+  .user-table__table td:nth-child(4) {
+    grid-area: 1/2;
+    justify-self: end;
+  }
+  .user-table__table td:last-child {
+    grid-column: 1/-1;
+  }
+  .user-table__count-label {
+    display: inline;
+  }
+  .user-table__menu-count {
+    font-size: var(--fs-mini);
+    color: var(--c-ink-2);
+  }
 }
 
 @media (max-width: 720px) {

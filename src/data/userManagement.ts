@@ -48,8 +48,9 @@ export interface PaginatedUsers {
 /* ---------------- 页面文案 ---------------- */
 export const USER_MANAGEMENT_UI = {
   title: '用户管理',
-  subtitle: '维护演示账号、角色归属与启停状态；角色、岗位与状态在演示工作台同步',
+  subtitle: '按部门和状态筛选账号，维护岗位与角色。',
   toPermissionMap: '查看权限星图',
+  reset: '重置筛选',
   searchLabel: '搜索用户',
   searchPlaceholder: '按姓名或角色搜索',
   addUser: '新增用户',

@@ -1,42 +1,44 @@
 <!--
  * @Author: zlc
- * @Description: 操作成功率卡 —— 外圈刻度环 + 成功率弧线 + 读数；弧线只做一次 320ms 填充，
- *               零操作时读数位置直接写「暂无操作」。
+ * @Description: 操作成功率卡，60 个刻度标示占比，中心保留精确读数。
 -->
 <template>
   <section class="panel success">
     <header class="panel__head">
       <h2 class="panel__title">{{ ui.title }}</h2>
+      <span class="label muted">{{ ui.caliber }}</span>
     </header>
-
-    <div class="success__body">
-      <svg class="success__dial" viewBox="0 0 100 100" aria-hidden="true">
-        <circle class="success__ticks" cx="50" cy="50" r="47" />
-        <circle class="success__track" cx="50" cy="50" r="40" />
-        <circle
-          class="success__value"
-          cx="50"
-          cy="50"
-          r="40"
-          :stroke-dasharray="CIRCUMFERENCE"
-          :stroke-dashoffset="offset"
-        />
-      </svg>
-
-      <div class="success__readout">
-        <p class="success__rate tnum">{{ rateText }}</p>
-        <p class="label muted">{{ detailText }}</p>
+    <div v-if="rate.percent !== null" class="success__body tnum">
+      <div class="success__dial">
+        <svg viewBox="0 0 100 100" aria-hidden="true">
+          <path
+            v-for="i in 60"
+            :key="i"
+            pathLength="1"
+            :class="{ 'success__tick--on': i <= Math.round(rate.percent * 0.6) }"
+            :d="i % 5 ? 'M50 4V12' : 'M50 2V14'"
+            :transform="`rotate(${(i - 1) * 6} 50 50)`"
+          />
+        </svg>
+        <strong>{{ rate.percent.toFixed(1) }}{{ ui.unit }}</strong>
       </div>
+      <dl class="success__readout">
+        <dt>{{ ui.count }}</dt>
+        <dd>{{ rate.total }}</dd>
+        <dt>{{ ui.ok }}</dt>
+        <dd>{{ rate.ok }}</dd>
+        <dt>{{ ui.failed }}</dt>
+        <dd>{{ rate.total - rate.ok }}</dd>
+      </dl>
     </div>
-
-    <p class="label muted">{{ ui.caliber }}</p>
+    <p v-else class="muted">{{ ui.empty }}</p>
   </section>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onScopeDispose, ref } from 'vue'
+import { computed } from 'vue'
 import { useWorkbench } from '@/composables/useWorkbench'
-import { WORKBENCH_UI, fillWorkbenchText } from '@/data/workbench'
+import { WORKBENCH_UI } from '@/data/workbench'
 
 defineOptions({ name: 'Workbench-OperationSuccessCard' })
 
@@ -46,105 +48,60 @@ interface Props {
 
 withDefaults(defineProps<Props>(), { config: () => ({}) })
 
-/** 弧线周长：r = 40 的圆，dasharray 取它、dashoffset 按比例留白 */
-const CIRCUMFERENCE = 2 * Math.PI * 40
-
 const ui = WORKBENCH_UI.operationSuccess
 const { snapshot } = useWorkbench()
 
 const rate = computed(() => snapshot.value.operationSuccess)
-
-/** 一次性填充：首帧弧线为空，下一帧再放开 transition 才有着力点；减动效下直接落终值 */
-const armed = ref(window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-let rafId: number | null = null
-
-onMounted(() => {
-  if (armed.value) return
-  rafId = requestAnimationFrame(() => {
-    armed.value = true
-    rafId = null
-  })
-})
-
-onScopeDispose(() => {
-  if (rafId !== null) cancelAnimationFrame(rafId)
-})
-
-const offset = computed(() => {
-  const percent = rate.value.percent
-  if (!armed.value || percent === null) return CIRCUMFERENCE
-  return CIRCUMFERENCE * (1 - percent / 100)
-})
-
-const rateText = computed(() =>
-  rate.value.percent === null ? ui.empty : `${rate.value.percent.toFixed(1)}${ui.unit}`,
-)
-
-const detailText = computed(() =>
-  rate.value.percent === null
-    ? ''
-    : fillWorkbenchText(ui.detail, { ok: rate.value.ok, total: rate.value.total }),
-)
 </script>
 
 <style scoped>
 .success {
-  --ease-out: cubic-bezier(0.2, 0.7, 0.3, 1);
-  --dur-fill: 0.32s;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  height: 100%;
-  padding: 16px;
+  --dur-fill: 320ms;
+  --ease: ease-out;
 }
-
 .success__body {
   display: flex;
-  flex: 1;
   align-items: center;
-  gap: 14px;
+  justify-content: space-evenly;
+  flex: 1;
+  gap: 16px;
 }
-
 .success__dial {
-  flex: none;
-  width: 92px;
-  height: 92px;
-  /* 整只表盘转 90°：弧线从 12 点方向起笔，40 等分的刻度环转过整四分之一后与原来重合 */
-  transform: rotate(-90deg);
+  display: grid;
+  width: min(58%, 138px);
+  place-items: center;
+  font-size: var(--fs-metric);
 }
-
-.success__ticks {
-  fill: none;
+.success__dial > * {
+  grid-area: 1/1;
+}
+.success__dial svg {
+  width: 100%;
   stroke: var(--studio-line);
-  stroke-width: 3;
-  stroke-dasharray: 1 6.38;
+  stroke-width: 1.7;
 }
-
-.success__track {
-  fill: none;
-  stroke: var(--studio-line);
-  stroke-width: 6;
+@keyframes tick-fill {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
 }
-
-.success__value {
-  fill: none;
-  stroke: var(--studio-accent-strong);
-  stroke-width: 6;
-  stroke-linecap: round;
-  transition: stroke-dashoffset var(--dur-fill) var(--ease-out);
+.success__tick--on {
+  stroke-dasharray: 1;
+  animation: tick-fill var(--dur-fill) var(--ease) both;
+  stroke: color-mix(in srgb, var(--studio-accent-strong) 85%, var(--studio-ink));
 }
-
 .success__readout {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
+  margin: 0;
+  font-size: var(--fs-label);
+  color: var(--studio-ink-muted);
 }
-
-.success__rate {
-  font-size: var(--fs-kpi);
+.success__readout dd {
+  margin: 0 0 6px;
+  color: var(--studio-ink);
+  font-size: var(--fs-title);
   font-weight: 600;
-  letter-spacing: -0.02em;
-  line-height: 1.1;
 }
 </style>

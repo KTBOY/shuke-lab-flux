@@ -6,7 +6,7 @@
  *               的映射与派生，数据里没有的权限一律答不出，不猜不编。
  */
 import { CONTENT_DASHBOARD_NAV_LABEL, WORKBENCH_NAV_LABEL } from '@/data/dashboard'
-import { ADMIN_PAGES } from '@/data/console-settings'
+import { ADMIN_PAGES } from '@/data/admin-pages'
 import { FLUX_THEMES } from '@/data/fluxThemes'
 import type { IconName } from '@/data/icons'
 import {
@@ -79,7 +79,8 @@ export const COMMAND_PALETTE_UI = {
   answerTitle: '权限问答',
   backToResults: '返回搜索结果',
   unknownAnswer: '这个问题我暂时答不上来 —— 我只能查权限数据里真实存在的用户、角色和菜单。',
-  unknownExamplesLabel: '可以这样问我：',
+  askHint: '选择示例或直接输入权限问题，清空后返回搜索。',
+  unknownExamplesLabel: '试试这些问题',
   exampleQuestions: [
     '谁能删除用户？',
     '哪些角色没人用？',
@@ -333,6 +334,10 @@ const QUESTION_MARKERS = [
   '可以',
 ]
 
+export function isQuestionStart(raw: string): boolean {
+  return /^[?？]$/.test(raw.trim())
+}
+
 export function isQuestionLike(raw: string): boolean {
   const text = raw.trim()
   if (text === '') return false
@@ -475,7 +480,7 @@ export function answerSummary(answer: PermissionAnswer): string {
  */
 export function answerPermissionQuestion(raw: string): PermissionAnswer | null {
   const text = raw.trim()
-  if (!isQuestionLike(text)) return null
+  if (isQuestionStart(text) || !isQuestionLike(text)) return null
   if (text.includes('角色没人') || text.includes('无成员角色')) {
     return {
       type: 'gap',

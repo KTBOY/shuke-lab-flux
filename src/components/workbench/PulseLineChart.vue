@@ -18,11 +18,25 @@
       @keydown="onKey"
       @blur="active = null"
     >
+      <span
+        v-for="n in 5"
+        :key="n"
+        class="chart__guide label tnum"
+        :style="{ top: (n - 1) * 25 + '%' }"
+        aria-hidden="true"
+        ><span>{{ (5 - n) * interval }}</span></span
+      >
       <svg class="chart__svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
         <path class="chart__area" :d="area" />
         <path class="chart__line" :d="line" />
       </svg>
-      <span class="chart__dot" :style="{ top: `${endTop}%` }" aria-hidden="true"></span>
+      <span
+        v-for="x in markers"
+        :key="x"
+        class="chart__dot"
+        :style="{ left: x * 100 + '%', top: topAt(x) + '%' }"
+        aria-hidden="true"
+      ></span>
       <span
         v-if="active !== null"
         class="chart__hair"
@@ -35,11 +49,12 @@
         :style="{ left: `${activeLeft}%`, top: `${activeTop}%` }"
         aria-hidden="true"
       ></span>
-      <span class="chart__max label tnum" aria-hidden="true">{{ maxCount }} {{ unit }}</span>
     </div>
 
     <div class="chart__axis label tnum">
-      <span v-for="(tick, index) in ticks" :key="index">{{ tick }}</span>
+      <span v-for="tick in ticks" :key="tick.index" :style="{ left: tick.x + '%' }">{{
+        tick.label
+      }}</span>
     </div>
 
     <p class="chart__foot label tnum">
@@ -50,6 +65,7 @@
 
 <script setup lang="ts">
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
+import { WORKBENCH_RANGES } from '@/data/workbench'
 import type { WorkbenchBucket } from '@/data/workbenchStats'
 
 defineOptions({ name: 'Workbench-PulseLineChart' })
@@ -58,7 +74,7 @@ interface Props {
   buckets: readonly WorkbenchBucket[]
   /** 绘图区的可访问名：卡片把当前范围的整句摘要传进来 */
   label: string
-  /** 计数单位，上屏在纵轴顶端与读数里 */
+  /** 指针与键盘读数的计数单位 */
   unit?: string
   /** 没有选中桶时的那行提示 */
   hint?: string
@@ -66,14 +82,20 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), { unit: '', hint: '' })
 
-/** 重采样点数：不同档位桶数不同，统一到这个点数两档才能逐点插值 */
-const SAMPLES = 48
-/** 顶部留白（百分比），峰值点不贴顶 */
-const HEADROOM = 14
+/** 所有周期共用横坐标，保留每个真实桶的位置，额外采样让短区间的尖峰也能平滑过渡。 */
+const samples = Array.from(
+  new Set(
+    [...WORKBENCH_RANGES.map((range) => range.bucketCount), 145].flatMap((count) =>
+      Array.from({ length: count }, (_, i) => i / (count - 1)),
+    ),
+  ),
+).sort((a, b) => a - b)
+const interval = computed(() => {
+  const peak = Math.max(1, ...props.buckets.map((bucket) => bucket.count))
+  const step = peak > 20 ? 5 : 1
+  return Math.ceil(peak / (4 * step)) * step
+})
 const DURATION_MS = 520
-/** 轴上取 5 个刻度，窄屏由 CSS 收成 3 个 */
-const TICK_RATIOS = [0, 0.25, 0.5, 0.75, 1]
-
 const shape = shallowRef<number[]>([])
 const active = ref<number | null>(null)
 let rafId: number | null = null
@@ -86,17 +108,24 @@ function isSame(left: readonly number[], right: readonly number[]): boolean {
   return left.length === right.length && left.every((v, i) => Math.abs(v - right[i]) < 1e-6)
 }
 
-/** 桶序列 → 归一化高度序列：按本档自己的峰值归一，折线始终占满绘图高度 */
+/** 分段三次 Hermite 插值。斜率变号时取水平切线，同向时取调和均值，防止零值下穿。 */
 function sample(buckets: readonly WorkbenchBucket[]): number[] {
-  const max = Math.max(1, ...buckets.map((bucket) => bucket.count))
-  const last = buckets.length - 1
-  return Array.from({ length: SAMPLES }, (_unused, index) => {
-    const position = last <= 0 ? 0 : (index / (SAMPLES - 1)) * last
-    const low = Math.floor(position)
-    const high = Math.min(last, low + 1)
-    const from = buckets[low]?.count ?? 0
-    const to = buckets[high]?.count ?? 0
-    return (from + (to - from) * (position - low)) / max
+  const values = buckets.map((bucket) => bucket.count / (interval.value * 4))
+  const last = values.length - 1
+  const slopes = values.map((y, i) => {
+    const a = y - values[i - 1]
+    const b = values[i + 1] - y
+    return a * b > 0 ? (2 * a * b) / (a + b) : 0
+  })
+  return samples.map((x) => {
+    if (last < 1) return values[0] ?? 0
+    const i = Math.min(Math.floor(x * last), last - 1)
+    const t = x * last - i
+    return (
+      values[i] +
+      (values[i + 1] - values[i]) * t * t * (3 - 2 * t) +
+      t * (1 - t) * ((1 - t) * slopes[i] - t * slopes[i + 1])
+    )
   })
 }
 
@@ -133,32 +162,37 @@ function morphTo(target: number[]): void {
 
 function pathOf(values: readonly number[]): string {
   if (values.length === 0) return ''
-  const step = 100 / (values.length - 1)
   return values
     .map((value, index) => {
-      const x = (index * step).toFixed(2)
-      const y = (100 - value * (100 - HEADROOM)).toFixed(2)
+      const x = (samples[index] * 100).toFixed(2)
+      const y = (100 - value * 100).toFixed(2)
       return `${index === 0 ? 'M' : 'L'}${x} ${y}`
     })
     .join(' ')
 }
 
-/** 归一化高度 → 绘图区内的纵向百分比，与折线用同一套映射 */
-function topOf(value: number): number {
-  return 100 - value * (100 - HEADROOM)
+function topAt(x: number): number {
+  const right = samples.findIndex((value) => value >= x)
+  const y = shape.value[right] ?? 0
+  if (right <= 0 || samples[right] === x) return 100 - y * 100
+  const fraction = (x - samples[right - 1]) / (samples[right] - samples[right - 1])
+  return 100 - 100 * (shape.value[right - 1] * (1 - fraction) + y * fraction)
 }
 
 const line = computed(() => pathOf(shape.value))
 const area = computed(() => (line.value ? `${line.value} L100 100 L0 100 Z` : ''))
-const endTop = computed(() =>
-  topOf(shape.value.length > 0 ? shape.value[shape.value.length - 1] : 0),
+const markers = computed(() =>
+  props.buckets.length === 7 ? props.buckets.map((_, i) => i / 6) : [1],
 )
-const maxCount = computed(() => Math.max(0, ...props.buckets.map((bucket) => bucket.count)))
 const ticks = computed(() => {
   const list = props.buckets
   const last = list.length - 1
-  if (last < 0) return []
-  return TICK_RATIOS.map((ratio) => list[Math.round(ratio * last)].label)
+  if (last < 1) return []
+  const divisions = last === 6 ? 3 : Math.min(4, last)
+  return Array.from({ length: divisions + 1 }, (_, i) => {
+    const index = Math.round((i * last) / divisions)
+    return { index, x: (index / last) * 100, label: list[index].label }
+  })
 })
 
 /* 选中桶的落点取此刻显示的曲线：过渡途中游标跟着曲线走，不跳到目标值 */
@@ -167,11 +201,7 @@ const activeLeft = computed(() => {
   if (active.value === null || last <= 0) return 0
   return (active.value / last) * 100
 })
-const activeTop = computed(() => {
-  if (active.value === null) return 0
-  const index = Math.round((activeLeft.value / 100) * (SAMPLES - 1))
-  return topOf(shape.value[index] ?? 0)
-})
+const activeTop = computed(() => topAt((active.value ?? 0) / Math.max(1, props.buckets.length - 1)))
 const readout = computed(() => {
   const bucket = active.value === null ? null : props.buckets[active.value]
   if (!bucket) return props.hint
@@ -225,6 +255,7 @@ onScopeDispose(stop)
   position: relative;
   flex: 1;
   min-height: 92px;
+  margin: 8px 6px 0 24px;
   cursor: crosshair;
   /* 横向拖动读数，纵向留给页面滚动 */
   touch-action: pan-y;
@@ -240,11 +271,12 @@ onScopeDispose(stop)
   inset: 0;
   width: 100%;
   height: 100%;
+  overflow: visible;
 }
 
 .chart__line {
   fill: none;
-  stroke: var(--studio-accent-strong);
+  stroke: var(--studio-ink);
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -252,7 +284,8 @@ onScopeDispose(stop)
 }
 
 .chart__area {
-  fill: var(--studio-accent-soft);
+  fill: var(--c-tick-soft);
+  mask-image: linear-gradient(var(--studio-ink), transparent);
 }
 
 .chart__dot,
@@ -266,15 +299,13 @@ onScopeDispose(stop)
 }
 
 .chart__dot {
-  right: 0;
-  margin-right: -4.5px;
-  background: var(--studio-accent-strong);
-  box-shadow: 0 0 0 3px var(--studio-accent-soft);
+  background: var(--studio-surface);
+  border: 2px solid var(--studio-ink);
 }
 
 .chart__cursor {
-  border: 2px solid var(--studio-accent-strong);
-  background: var(--studio-surface-card);
+  background: var(--studio-ink);
+  box-shadow: 0 0 0 4px var(--studio-accent-soft);
 }
 
 .chart__hair {
@@ -286,16 +317,28 @@ onScopeDispose(stop)
   pointer-events: none;
 }
 
-.chart__max {
+.chart__guide {
   position: absolute;
-  top: 0;
-  left: 0;
+  width: 100%;
+  border-top: 1px dashed var(--studio-line);
+  pointer-events: none;
 }
-
+.chart__guide span {
+  position: absolute;
+  right: calc(100% + 6px);
+  transform: translateY(-50%);
+}
 .chart__axis {
-  display: flex;
-  justify-content: space-between;
-  padding-top: 4px;
+  height: 25px;
+  position: relative;
+  margin: 8px 6px 0 24px;
+}
+.chart__axis span {
+  position: absolute;
+  transform: translateX(-50%);
+}
+.chart__axis span:last-child {
+  transform: translateX(-85%);
 }
 
 .chart__foot {
@@ -304,10 +347,8 @@ onScopeDispose(stop)
   color: var(--studio-ink-muted);
 }
 
-/* 窄卡收成三个刻度：只留首、中、尾，剩下来的三个仍等距铺满 */
-@container (max-width: 380px) {
-  .chart__axis span:nth-child(2),
-  .chart__axis span:nth-child(4) {
+@container (max-width: 270px) {
+  .chart__axis span:nth-child(even):not(:last-child) {
     display: none;
   }
 }

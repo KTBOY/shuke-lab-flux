@@ -20,21 +20,20 @@ export const LOGIN_FORM_UI = {
   rememberLabel: '记住登录状态',
   rememberHint: '不勾选则只在当前标签页内保持登录',
   submitting: '正在登录…',
-  succeeded: '登录成功，正在进入工作台',
-  navigateFailed: '进入工作台失败，请重试',
+  succeeded: '登录成功，正在跳转',
+  navigateFailed: '页面跳转失败，请重试',
 } as const
 
 /* ---------------- 左栏文案 ---------------- */
 
 export const LOGIN_VISUAL_UI = {
   clockCaption: '设备时间',
-  trackCaption: '登录链路',
   statusTitle: '演示状态',
   /** 状态卡只写能对着代码核对的演示事实，不写营销话术 */
   statusRows: [
     { id: 'identity', label: '身份来源', value: '演示用户列表' },
     { id: 'session', label: '会话存储', value: '按记忆选项写入' },
-    { id: 'landing', label: '登录落点', value: '登录工作台' },
+    { id: 'landing', label: '默认首页', value: '工作台' },
   ],
   /** 各阶段对应的实时状态，aria-live 播报用 */
   phaseLabel: {
@@ -42,7 +41,7 @@ export const LOGIN_VISUAL_UI = {
     morphing: '校验通过',
     connecting: '建立会话',
     confirmed: '登录成功',
-    navigating: '进入工作台',
+    navigating: '正在跳转',
   },
 } as const
 

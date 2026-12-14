@@ -6,7 +6,7 @@
 <template>
   <div class="wb" :class="{ 'wb--closed': !navOpen }">
     <aside class="wb__side">
-      <span class="wb__brand">{{ ui.brand }}</span>
+      <span class="wb__brand"><AppIcon name="disc" :size="22" />{{ ui.brand }}</span>
 
       <nav id="wb-nav" class="wb__nav" :aria-label="ui.pageTitle">
         <RouterLink
@@ -17,7 +17,7 @@
           :aria-current="route.name === item.routeName ? 'page' : undefined"
           :to="{ name: item.routeName }"
         >
-          {{ item.label }}
+          <AppIcon :name="item.icon" :size="16" />{{ item.label }}
         </RouterLink>
       </nav>
 
@@ -32,11 +32,12 @@
           :aria-expanded="navOpen"
           aria-controls="wb-nav"
           :aria-label="navOpen ? ui.navToggle : ui.navExpand"
-          @click="navOpen = !navOpen"
+          @click="toggleNav"
         >
           <AppIcon :name="navOpen ? 'chevron-up' : 'chevron-down'" :size="14" />
         </button>
 
+        <strong class="wb__page">{{ pageTitle }}</strong>
         <button
           type="button"
           class="wb__search"
@@ -46,8 +47,6 @@
           <AppIcon name="search" :size="14" />
           <span>{{ ui.search }}</span>
         </button>
-
-        <span class="wb__spacer"></span>
 
         <button
           type="button"
@@ -67,13 +66,27 @@
         <button type="button" class="wb__logout" @click="onLogout">{{ ui.logout }}</button>
       </header>
 
+      <header v-if="subtitle" class="wb__heading">
+        <div>
+          <h1>{{ pageTitle }}</h1>
+          <p class="label muted">{{ subtitle }}</p>
+        </div>
+        <nav v-if="$slots.modes" class="wb__modes" :aria-label="pageTitle">
+          <slot name="modes" />
+        </nav>
+      </header>
       <slot />
     </div>
   </div>
 </template>
 
+<script lang="ts">
+// 只在本次打开的工作台内记住桌面偏好，窄屏导航随路由收起。
+let desktopOpen = true
+</script>
+
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, onScopeDispose } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { useAuth } from '@/composables/useAuth'
@@ -87,17 +100,34 @@ defineOptions({ name: 'Workbench-Shell' })
 
 const ui = WORKBENCH_UI
 const route = useRoute()
+interface Props {
+  subtitle?: string
+}
+defineProps<Props>()
+const pageTitle = computed(() => WORKBENCH_NAV.find((item) => item.routeName === route.name)?.label)
 const router = useRouter()
 const { currentUser, logout } = useAuth()
 const { isDark, toggleColorMode } = useColorMode()
 const { openPalette } = useCommandPalette()
 
 /** 窄屏默认收起侧栏：首屏先给卡片，导航按需展开 */
-const navOpen = ref(!window.matchMedia('(max-width: 900px)').matches)
+const narrow = window.matchMedia('(max-width: 900px)')
+const navOpen = ref(!narrow.matches && desktopOpen)
+function toggleNav(): void {
+  navOpen.value = !navOpen.value
+  if (!narrow.matches) desktopOpen = navOpen.value
+}
+
+function syncNav(): void {
+  navOpen.value = !narrow.matches && desktopOpen
+}
+narrow.addEventListener('change', syncNav)
+onScopeDispose(() => narrow.removeEventListener('change', syncNav))
 
 const userInitial = computed(() => currentUser.value?.name.slice(0, 1) ?? '')
 
 function onLogout(): void {
+  desktopOpen = true
   logout()
   void router.push({ name: ROUTE_NAME.login })
 }
@@ -105,6 +135,8 @@ function onLogout(): void {
 
 <style scoped>
 .wb {
+  --dur-state: 0.2s;
+  --ease: ease;
   display: grid;
   grid-template-columns: 216px minmax(0, 1fr);
   min-height: 100vh;
@@ -124,18 +156,21 @@ function onLogout(): void {
   gap: 14px;
   padding: 18px 14px;
   border-right: 1px solid var(--c-line);
-  background: var(--c-surface-card);
-  transition: background-color 0.25s ease;
+  background: var(--c-surface);
+}
+
+.wb__brand,
+.wb__link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
 .wb__brand {
-  align-self: flex-start;
-  padding: 6px 16px;
-  border: 1px solid var(--c-line);
-  border-radius: var(--r-pill);
-  background: var(--c-surface);
+  padding: 0 12px 14px;
+  border-bottom: 1px solid var(--c-line);
   font-size: var(--fs-title);
-  letter-spacing: -0.01em;
+  font-weight: 600;
 }
 
 .wb__nav {
@@ -146,25 +181,26 @@ function onLogout(): void {
 
 .wb__link {
   padding: 8px 12px;
-  border-radius: var(--r-card);
+  border-radius: var(--r-control);
   color: var(--c-ink-2);
   font-size: var(--fs-body);
   text-decoration: none;
   transition:
-    background-color 0.16s ease,
-    color 0.16s ease;
+    background-color var(--dur-state) var(--ease),
+    color var(--dur-state) var(--ease);
 }
 
 .wb__link:hover {
-  background: var(--c-accent-soft);
+  background: color-mix(in srgb, var(--c-accent) 18%, var(--c-surface));
   color: var(--c-ink);
 }
 
-/* 选中项除底色外还加粗并换成深墨面：颜色之外留形状与字重两条线索 */
 .wb__link.is-current {
-  background: var(--c-dark);
-  color: var(--c-on-dark);
-  font-weight: 500;
+  background: color-mix(in srgb, var(--c-accent) 18%, var(--c-surface));
+  color: var(--c-ink);
+  font-weight: 600;
+  border-inline-start: 3px solid var(--c-accent-deep);
+  padding-inline-start: 9px;
 }
 
 .wb__note {
@@ -176,7 +212,7 @@ function onLogout(): void {
   flex-direction: column;
   gap: 16px;
   min-width: 0;
-  padding: 16px clamp(12px, 2cqi, 24px) 28px;
+  padding: 12px clamp(12px, 2cqi, 24px) 16px;
   container-type: inline-size;
   container-name: wb;
 }
@@ -187,8 +223,13 @@ function onLogout(): void {
   gap: 8px;
 }
 
-.wb__spacer {
-  flex: 1;
+.wb__page {
+  margin-right: auto;
+}
+.wb__top .wb__search {
+  width: clamp(90px, 20cqi, 226px);
+  border-radius: var(--r-control);
+  color: var(--c-ink-3);
 }
 
 .wb__round,
@@ -203,11 +244,11 @@ function onLogout(): void {
   border-radius: var(--r-pill);
   background: var(--c-surface);
   color: var(--c-ink-2);
-  font-size: var(--fs-label);
+  font-size: var(--fs-caption);
   white-space: nowrap;
   transition:
-    color 0.16s ease,
-    background-color 0.25s ease;
+    color var(--dur-state) var(--ease),
+    background-color var(--dur-state) var(--ease);
 }
 
 .wb__round {
@@ -243,10 +284,10 @@ function onLogout(): void {
   place-items: center;
   width: 26px;
   height: 26px;
-  border-radius: 50%;
+  border-radius: var(--r-pill);
   background: var(--c-dark);
   color: var(--c-on-dark);
-  font-size: 11px;
+  font-size: var(--fs-label);
   font-weight: 600;
 }
 
@@ -261,8 +302,46 @@ function onLogout(): void {
   }
 
   /* 窄屏顶栏收掉姓名，搜索、外观切换与退出都留在原位 */
+  .wb__top .wb__search {
+    margin-right: auto;
+  }
+  .wb__page,
   .wb__user-name {
     display: none;
   }
+}
+
+.wb__heading,
+.wb__modes {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.wb__heading {
+  justify-content: space-between;
+}
+.wb__heading h1 {
+  font-size: var(--fs-metric);
+  font-weight: 600;
+}
+.wb__modes {
+  background: var(--c-line);
+  padding: 3px;
+  border-radius: var(--r-control);
+  gap: 2px;
+}
+.wb__modes :slotted(a) {
+  padding: 6px 12px;
+  color: var(--c-ink-2);
+  font-size: var(--fs-caption);
+  text-decoration: none;
+  border-radius: var(--r-control);
+}
+.wb__modes :slotted(a[aria-current]),
+.wb__modes :slotted(a:hover) {
+  background: var(--c-surface);
+  color: var(--c-ink);
+  box-shadow: var(--sd-panel);
 }
 </style>

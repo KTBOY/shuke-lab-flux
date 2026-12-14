@@ -7,6 +7,7 @@
   <section class="panel scope">
     <header class="panel__head">
       <h2 class="panel__title">{{ ui.title }}</h2>
+      <span class="label muted">{{ caliberText }}</span>
     </header>
 
     <p v-if="users === 0" class="scope__empty muted">{{ ui.empty }}</p>
@@ -21,8 +22,6 @@
         >
       </li>
     </ul>
-
-    <p class="label muted">{{ caliberText }}</p>
   </section>
 </template>
 
@@ -48,25 +47,18 @@ const caliberText = computed(() => fillWorkbenchText(ui.caliber, { total: users.
 </script>
 
 <style scoped>
-.scope {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  height: 100%;
-  padding: 16px;
-}
-
 .scope__rows {
   display: flex;
   flex: 1;
   flex-direction: column;
   justify-content: center;
-  gap: 7px;
+  gap: 10px;
 }
 
 .scope__row {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: 6em minmax(0, 1fr) 7em;
+  font-size: var(--fs-label);
   align-items: center;
   gap: 8px;
 }
@@ -84,8 +76,21 @@ const caliberText = computed(() => fillWorkbenchText(ui.caliber, { total: users.
   background: var(--studio-accent-strong);
 }
 
+.scope__row:nth-child(2) .scope__fill {
+  background: var(--c-series-blue);
+}
+.scope__row:nth-child(3) .scope__fill {
+  background: var(--c-series-violet);
+}
+.scope__row:nth-child(4) .scope__fill {
+  background: var(--c-series-red);
+}
+.scope__row:nth-child(5) .scope__fill {
+  background: var(--c-series-green);
+}
+
 .scope__value {
-  font-size: var(--fs-mini);
+  text-align: right;
   white-space: nowrap;
 }
 

@@ -155,4 +155,24 @@ describe('useColorMode', () => {
     expect(document.documentElement.style.getPropertyValue('--c-accent')).toBe('')
     expect(themeAttr()).toBe('dark')
   })
+
+  it('存储异常时如实返回保存结果，仍可切换和恢复跟随系统', async () => {
+    stubSystemDark(false)
+    const store = await useStore()
+    const denied = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('quota')
+    })
+    try {
+      expect(store.setColorPreference('dark')).toBe(false)
+      expect(themeAttr()).toBe('dark')
+      expect(window.localStorage.getItem(STORAGE_KEY)).toBeNull()
+    } finally {
+      denied.mockRestore()
+    }
+    expect(store.setColorPreference('system')).toBe(true)
+    expect(themeAttr()).toBeNull()
+    store.updateSystemPreference(true)
+    expect(store.isDark.value).toBe(true)
+    expect(store.preference.value).toBe('system')
+  })
 })

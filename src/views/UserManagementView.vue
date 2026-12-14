@@ -3,20 +3,12 @@
  * @Description: 用户管理视图 —— 标题行（说明 + 权限星图入口）与用户表格，状态由 useUserManagement 收口
 -->
 <template>
-  <div class="users">
-    <div class="hero">
-      <div class="hero__text">
-        <h1 class="hero__title">{{ USER_MANAGEMENT_UI.title }}</h1>
-        <p class="hero__subtitle">{{ USER_MANAGEMENT_UI.subtitle }}</p>
-      </div>
-
-      <RouterLink class="hero__entry" :to="{ name: ROUTE_NAME.permissions }">
-        <AppIcon name="network" :size="15" class="hero__entry-icon" />
-        <span>{{ USER_MANAGEMENT_UI.toPermissionMap }}</span>
-        <AppIcon name="arrow-up-right" :size="12" class="hero__entry-arrow" />
-      </RouterLink>
-    </div>
-
+  <WorkbenchShell :subtitle="USER_MANAGEMENT_UI.subtitle">
+    <template #modes
+      ><RouterLink :to="{ name: ROUTE_NAME.permissions }">{{
+        USER_MANAGEMENT_UI.toPermissionMap
+      }}</RouterLink></template
+    >
     <div class="users__filters">
       <label>
         {{ ORG_UI.filter }}
@@ -35,6 +27,7 @@
           <option value="disabled">{{ ORG_UI.disabled }}</option>
         </select>
       </label>
+      <button type="button" @click="resetFilters">{{ USER_MANAGEMENT_UI.reset }}</button>
       <RouterLink v-if="department" :to="{ name: 'departments', query: { department } }">
         {{ ORG_UI.goToDepartment }}
       </RouterLink>
@@ -69,15 +62,15 @@
       @save="onSave"
     />
     <p v-if="feedback && !dialogOpen" role="alert">{{ feedback }}</p>
-  </div>
+  </WorkbenchShell>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import UserEditDialog from '@/components/users/UserEditDialog.vue'
 import UserTable from '@/components/users/UserTable.vue'
-import AppIcon from '@/components/ui/AppIcon.vue'
+import WorkbenchShell from '@/components/workbench/WorkbenchShell.vue'
 import { useUserManagement } from '@/composables/useUserManagement'
 import { useAuth } from '@/composables/useAuth'
 import { permissionPositions, permissionRoles } from '@/data/permissions'
@@ -89,7 +82,18 @@ import { ROUTE_NAME } from '@/router'
 defineOptions({ name: 'UserManagement-View' })
 
 const route = useRoute()
-const department = ref(ORGANIZATION.find((item) => item.id === route.query.department)?.id ?? '')
+const router = useRouter()
+const department = computed({
+  get: () => ORGANIZATION.find((item) => item.id === route.query.department)?.id ?? '',
+  set: (value: string) =>
+    void router.replace({ query: { ...route.query, department: value || undefined } }),
+})
+function resetFilters(): void {
+  department.value = ''
+  status.value = ''
+  clearSearch()
+  setPage(1)
+}
 const status = ref('')
 const feedback = ref('')
 const { currentUserId } = useAuth()
@@ -171,112 +175,21 @@ function updateAccount(id: string, mutate: (id: string) => boolean): void {
 </script>
 
 <style scoped>
-.users {
-  min-width: 0;
-}
-
 .users__filters {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 10px;
-  font-size: var(--fs-body);
+  gap: 12px;
 }
-
-.users__filters select {
+.users__filters :is(select, button) {
   margin-inline-start: 4px;
-  padding: 5px 8px;
+  padding: 7px 10px;
   border: 1px solid var(--c-line);
-  border-radius: var(--r-pill);
+  border-radius: var(--r-control);
   background: var(--c-surface);
   color: var(--c-ink);
 }
-
 .users__filters a {
   color: var(--c-ink);
-}
-
-.hero {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: clamp(10px, 2cqi, 18px);
-  margin: clamp(14px, 2.6cqi, 24px) 0 clamp(12px, 2.2cqi, 20px);
-}
-
-.hero__title {
-  min-width: 0;
-  font-size: clamp(26px, 5cqi, var(--fs-display));
-  font-weight: 300;
-  letter-spacing: -0.025em;
-  line-height: 1.1;
-}
-
-.hero__subtitle {
-  margin-top: 6px;
-  font-size: var(--fs-label);
-  color: var(--c-ink-3);
-}
-
-.hero__entry {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  flex: none;
-  padding: clamp(6px, 0.9cqi, 8px) clamp(12px, 1.6cqi, 16px);
-  border: 1px solid var(--c-line);
-  border-radius: var(--r-pill);
-  background: var(--c-surface);
-  box-shadow: var(--sd-float);
-  color: var(--c-ink-2);
-  font-size: var(--fs-mini);
-  letter-spacing: 0.01em;
-  text-decoration: none;
-  transition:
-    color 0.16s ease,
-    border-color 0.16s ease,
-    transform 0.18s ease;
-}
-
-.hero__entry:hover {
-  color: var(--c-ink);
-  border-color: var(--c-line-dash);
-  transform: translateY(-1px);
-}
-
-.hero__entry:active {
-  transform: translateY(0);
-}
-
-.hero__entry-icon {
-  color: var(--c-ink-3);
-  transition: color 0.16s ease;
-}
-
-.hero__entry-arrow {
-  color: var(--c-ink-4);
-  transition: color 0.16s ease;
-}
-
-.hero__entry:hover .hero__entry-icon {
-  color: var(--c-ink);
-}
-
-.hero__entry:hover .hero__entry-arrow {
-  color: var(--c-accent-deep);
-}
-
-.users > * {
-  animation: rise-in 0.5s cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
-}
-
-.users > :nth-child(1) {
-  animation-delay: 0.08s;
-}
-
-.users > :nth-child(2) {
-  animation-delay: 0.16s;
 }
 </style>

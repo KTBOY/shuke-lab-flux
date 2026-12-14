@@ -26,7 +26,7 @@
             class="wb-page__cell"
             :style="cellStyle(widget, index)"
           >
-            <StudioWidgetHost :type="widget.type" :config="widget.config" />
+            <StudioWidgetHost class="wb-page__host" :type="widget.type" :config="widget.config" />
           </div>
         </div>
       </section>
@@ -157,7 +157,7 @@ function cellStyle(widget: WidgetInstanceSchema, index: number): CSSProperties {
 
 .wb-page__title {
   font-size: var(--fs-metric);
-  font-weight: 500;
+  font-weight: 600;
   letter-spacing: -0.02em;
 }
 
@@ -168,8 +168,26 @@ function cellStyle(widget: WidgetInstanceSchema, index: number): CSSProperties {
 .wb-page__grid {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
-  grid-auto-rows: minmax(132px, auto);
+  grid-auto-rows: minmax(clamp(150px, 15.5cqi, min(22vh, 190px)), auto);
   gap: 14px;
+}
+
+.wb-page__host {
+  height: 100%;
+}
+
+.wb-page__host :deep(.panel) {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 100%;
+  padding: 18px 20px;
+  border-color: var(--studio-line);
+  background-color: var(--studio-surface);
+}
+
+.wb-page__host :deep(.panel__title) {
+  font-weight: 600;
 }
 
 .wb-page__cell {
@@ -204,15 +222,21 @@ function cellStyle(widget: WidgetInstanceSchema, index: number): CSSProperties {
 }
 
 /* 窄桌面 / 平板：主卡独占一行，其余按 6 列重排 */
-@container wb (max-width: 1020px) {
+@container wb (max-width: 940px) {
   .wb-page__grid {
     grid-template-columns: repeat(6, minmax(0, 1fr));
-    grid-auto-rows: auto;
+    grid-auto-rows: minmax(140px, auto);
   }
 
   .wb-page__cell {
     grid-column: span var(--tw);
     grid-row: auto;
+  }
+}
+
+@container wb (max-width: 400px) {
+  .wb-page__host :deep(.panel) {
+    padding: 16px;
   }
 }
 

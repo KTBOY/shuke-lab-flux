@@ -30,7 +30,7 @@
 
     <div class="visual__link">
       <svg class="visual__track" viewBox="0 0 100 24" aria-hidden="true">
-        <path class="visual__path" :d="TRACK" />
+        <path class="visual__path" pathLength="1" :d="TRACK" />
         <path class="visual__pulse" :d="TRACK" pathLength="1" />
         <circle
           v-for="(node, index) in NODES"
@@ -38,23 +38,22 @@
           class="visual__node"
           :cx="node.x"
           :cy="node.y"
-          r="1.8"
+          r="0.85"
           :style="{ '--i': index }"
         />
         <g class="visual__confirmation">
           <path class="visual__check-glow" :d="CHECK_TRACK" pathLength="1" />
           <path class="visual__check-track" :d="CHECK_TRACK" pathLength="1" />
-          <circle cx="40" cy="10" r="0.85" />
-          <circle cx="47" cy="17" r="0.85" />
-          <circle cx="61" cy="5" r="0.85" />
+          <path class="visual__spark" :d="CHECK_TRACK" pathLength="1" />
         </g>
       </svg>
-      <p class="visual__caption">{{ ui.trackCaption }}</p>
     </div>
 
     <div class="visual__status">
-      <p class="visual__caption">{{ ui.statusTitle }}</p>
-      <p class="visual__phase" aria-live="polite">{{ phaseLabel }}</p>
+      <div>
+        <p class="visual__caption">{{ ui.statusTitle }}</p>
+        <p class="visual__phase">{{ phaseLabel }}</p>
+      </div>
       <dl class="visual__rows">
         <div v-for="row in ui.statusRows" :key="row.id" class="visual__row">
           <dt>{{ row.label }}</dt>
@@ -86,15 +85,15 @@ const props = defineProps<Props>()
 
 const ui = LOGIN_VISUAL_UI
 const TICKS = Array.from({ length: 60 }, (_, index) => index)
-const TRACK = 'M4 18 Q 14 4 27 8 Q 38 12 50 12 Q 62 12 73 6 Q 83 1 96 14'
-const CHECK_TRACK = 'M40 10 L47 17 L61 5'
 const NODES = [
-  { x: 4, y: 18 },
-  { x: 27, y: 8 },
-  { x: 50, y: 12 },
-  { x: 73, y: 6 },
-  { x: 96, y: 14 },
+  { x: 98, y: 14 },
+  { x: 84, y: 7 },
+  { x: 72, y: 16 },
+  { x: 58, y: 9 },
+  { x: 41, y: 9 },
 ]
+const TRACK = 'M' + NODES.map((node) => node.x + ' ' + node.y).join(' L')
+const CHECK_TRACK = 'M41 9 L48 16 L62 2'
 
 const now = ref(Date.now())
 let timer: number | null = null
@@ -157,23 +156,32 @@ onScopeDispose(() => {
 .visual {
   --ease-out: cubic-bezier(0.2, 0.7, 0.3, 1);
   --dur-node: 0.3s;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
+  --dur-enter: 0.5s;
+  --grid-line: color-mix(in srgb, var(--c-hairline-dark) 42%, transparent);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto auto;
+  align-items: center;
   gap: 20px;
-  padding: clamp(22px, 4vw, 46px);
+  padding: clamp(26px, 3.5vw, 60px);
   border-right: 1px solid var(--c-hairline-dark);
   /* 深墨面 + 两组细线叠出网格，全部取现有令牌，深浅模式下面色不变 */
   background:
-    linear-gradient(var(--c-hairline-dark) 1px, transparent 1px) 0 0 / 100% 34px,
-    linear-gradient(90deg, var(--c-hairline-dark) 1px, transparent 1px) 0 0 / 34px 100%,
+    linear-gradient(var(--grid-line) 1px, transparent 1px) 0 0 / 100% 48px,
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px) 0 0 / 48px 100%,
+    radial-gradient(
+      circle at 75% 38%,
+      color-mix(in srgb, var(--c-accent) 10%, transparent),
+      transparent 38%
+    ),
     var(--c-dark);
   color: var(--c-on-dark);
-  animation: rise-in 0.5s var(--ease-out) backwards;
+  animation: rise-in var(--dur-enter) var(--ease-out) backwards;
 }
 
 .visual__brand {
-  align-self: flex-start;
+  grid-column: 1/-1;
+  justify-self: start;
   padding: 8px 20px;
   border: 1px solid var(--c-hairline-dark);
   border-radius: var(--r-pill);
@@ -184,6 +192,7 @@ onScopeDispose(() => {
 
 .visual__clock {
   display: grid;
+  grid-area: 2/2;
   place-items: center;
   align-self: center;
   text-align: center;
@@ -194,7 +203,7 @@ onScopeDispose(() => {
 }
 
 .visual__dial {
-  width: clamp(150px, 22vw, 300px);
+  width: min(24vw, 360px);
   aspect-ratio: 1;
   border-radius: var(--r-pill);
   background: radial-gradient(
@@ -223,7 +232,7 @@ onScopeDispose(() => {
 }
 
 .visual__time {
-  font-size: var(--fs-display);
+  font-size: var(--fs-clock);
   font-weight: 520;
   letter-spacing: -0.02em;
   line-height: 1.1;
@@ -234,10 +243,13 @@ onScopeDispose(() => {
   font-size: var(--fs-mini);
 }
 
+.visual__link {
+  grid-column: 1/-1;
+}
 .visual__track {
   display: block;
   width: 100%;
-  height: clamp(54px, 8vw, 100px);
+  height: clamp(92px, 10vw, 160px);
 }
 
 .visual__confirmation {
@@ -250,11 +262,20 @@ onScopeDispose(() => {
 }
 
 .visual--confirmed :is(.visual__path, .visual__node) {
-  opacity: 0.18;
+  opacity: 0.08;
 }
 
-.visual__confirmation circle {
-  fill: var(--c-on-dark);
+.visual__spark {
+  fill: none;
+  stroke: var(--c-on-dark);
+  stroke-linecap: round;
+  stroke-width: 1.9;
+  stroke-dasharray: 0.001 1.1;
+  stroke-dashoffset: 0;
+}
+.visual--confirmed .visual__spark {
+  stroke-dashoffset: -0.999;
+  transition: stroke-dashoffset var(--dur-check) var(--ease-out);
 }
 
 .visual__check-track,
@@ -269,7 +290,7 @@ onScopeDispose(() => {
 }
 
 .visual__check-track {
-  stroke-width: 1.3;
+  stroke-width: 0.85;
 }
 
 .visual__check-glow {
@@ -284,18 +305,19 @@ onScopeDispose(() => {
 .visual__path {
   fill: none;
   stroke: var(--c-on-dark-soft);
-  stroke-width: 1.5;
-  opacity: 0.45;
+  stroke-width: 1;
+  opacity: 0.15;
   vector-effect: non-scaling-stroke;
   transition:
-    stroke 0.3s var(--ease-out),
-    opacity 0.3s var(--ease-out);
+    stroke var(--dur-node) var(--ease-out),
+    opacity var(--dur-node) var(--ease-out);
 }
 
 .visual__node {
   fill: var(--c-dark-2);
   stroke: var(--c-on-dark-soft);
-  stroke-width: 0.6;
+  stroke-width: 0.3;
+  opacity: 0.5;
   transition: opacity var(--dur-node) var(--ease-out);
 }
 
@@ -304,8 +326,8 @@ onScopeDispose(() => {
   stroke: var(--c-accent);
   stroke-width: 2;
   stroke-linecap: round;
-  stroke-dasharray: 0.07 1.1;
-  stroke-dashoffset: 0.08;
+  stroke-dasharray: 0.001 1.1;
+  stroke-dashoffset: 0;
   opacity: 0;
 }
 
@@ -315,63 +337,71 @@ onScopeDispose(() => {
 
 .visual--live:not(.visual--confirmed) .visual__path {
   stroke: var(--c-accent);
-  opacity: 1;
+  stroke-dasharray: 1;
+  animation: visual-draw var(--dur-connect) linear both;
+}
+
+@keyframes visual-draw {
+  from {
+    stroke-dashoffset: 1;
+    opacity: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
 }
 
 /* 节点沿轨迹依次点亮：一次性播放，空闲态不挂动画 */
 .visual--live .visual__node {
   animation: node-on var(--dur-node) var(--ease-out) both;
-  animation-delay: calc(var(--i) * var(--dur-connect) / 5);
+  animation-delay: calc(var(--i) * var(--dur-connect) / 4);
 }
 
 .visual__status {
+  grid-column: 1/-1;
   display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 14px 16px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 22px;
   border: 1px solid var(--c-hairline-dark);
   border-radius: var(--r-card);
   background: var(--c-dark-2);
 }
-
 .visual__phase {
   font-size: var(--fs-title);
-  font-weight: 500;
+  color: var(--c-accent);
 }
-
 .visual__rows {
   display: flex;
-  flex-direction: column;
-  gap: 3px;
-  margin: 4px 0 0;
+  justify-content: space-around;
+  flex: 1;
+  margin: 0;
+  border-left: 1px solid var(--c-hairline-dark);
+  font-size: var(--fs-caption);
 }
-
-.visual__row {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  font-size: var(--fs-mini);
-}
-
 .visual__row dt {
   color: var(--c-on-dark-soft);
 }
-
 .visual__row dd {
-  margin: 0;
+  margin: 6px 0 0;
 }
-
+.visual__foot {
+  grid-area: 2/1;
+}
 .visual__slogan {
-  font-size: var(--fs-metric);
-  font-weight: 300;
-  letter-spacing: -0.02em;
-  line-height: 1.3;
+  font-size: var(--fs-login);
+  font-weight: 600;
+  white-space: pre-line;
+  line-height: 1.25;
 }
-
 .visual__note {
-  margin-top: 8px;
+  text-wrap: balance;
+  margin-top: 18px;
   color: var(--c-on-dark-soft);
-  font-size: var(--fs-label);
+  line-height: 1.85;
+  font-size: var(--fs-body);
 }
 
 @keyframes node-on {
@@ -387,7 +417,7 @@ onScopeDispose(() => {
 @keyframes visual-travel {
   0% {
     opacity: 0;
-    stroke-dashoffset: 0.08;
+    stroke-dashoffset: 0;
   }
   10% {
     opacity: 1;
@@ -397,34 +427,29 @@ onScopeDispose(() => {
   }
   100% {
     opacity: 0;
-    stroke-dashoffset: -1.01;
+    stroke-dashoffset: -1;
   }
 }
 
 @media (max-width: 900px) {
   .visual {
-    gap: 14px;
-    padding: 18px;
-    border-right: 0;
-    border-bottom: 1px solid var(--c-hairline-dark);
+    display: flex;
+    justify-content: space-between;
+    padding: 0 20px;
   }
-
-  /* 窄屏只留品牌、时钟与状态，轨迹由表单区的等价节点接手 */
+  .visual__status,
   .visual__link,
   .visual__foot {
     display: none;
   }
-
   .visual__dial {
-    width: 150px;
+    width: 116px;
   }
-
   .visual__time {
-    font-size: var(--fs-metric);
-  }
-
-  .visual__slogan {
     font-size: var(--fs-title);
+  }
+  .visual__caption {
+    display: none;
   }
 }
 </style>

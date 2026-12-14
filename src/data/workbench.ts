@@ -14,7 +14,8 @@ import {
   WORKBENCH_NAV_LABEL,
 } from '@/data/dashboard'
 import { PERMISSION_USERS } from '@/data/permissions'
-import { ADMIN_PAGES } from '@/data/console-settings'
+import { ADMIN_PAGES } from '@/data/admin-pages'
+import type { IconName } from '@/data/icons'
 import type { ROUTE_NAME } from '@/router'
 
 const HOUR_MS = 3_600_000
@@ -331,19 +332,20 @@ type WorkbenchRouteName = Extract<
 >
 
 export interface WorkbenchNavItem {
+  icon: IconName
   label: string
   routeName: WorkbenchRouteName | (typeof ADMIN_PAGES)[number]['routeName']
 }
 
 export const WORKBENCH_NAV: readonly WorkbenchNavItem[] = [
-  { label: WORKBENCH_NAV_LABEL, routeName: 'workbench' },
-  { label: CONTENT_DASHBOARD_NAV_LABEL, routeName: 'dashboard' },
-  { label: USERS_NAV_LABEL, routeName: 'users' },
-  { label: PERMISSIONS_NAV_LABEL, routeName: 'permissions' },
-  { label: '登录日志', routeName: 'login-logs' },
-  { label: '操作日志', routeName: 'operation-logs' },
+  { label: WORKBENCH_NAV_LABEL, routeName: 'workbench', icon: 'briefcase' },
+  { label: CONTENT_DASHBOARD_NAV_LABEL, routeName: 'dashboard', icon: 'disc' },
+  { label: USERS_NAV_LABEL, routeName: 'users', icon: 'people' },
+  { label: PERMISSIONS_NAV_LABEL, routeName: 'permissions', icon: 'code-branch' },
+  { label: '登录日志', routeName: 'login-logs', icon: 'history' },
+  { label: '操作日志', routeName: 'operation-logs', icon: 'paperclip' },
   ...ADMIN_PAGES,
-  { label: COLOR_LAB_NAV_LABEL, routeName: 'color-lab' },
+  { label: COLOR_LAB_NAV_LABEL, routeName: 'color-lab', icon: 'bulb' },
 ]
 
 /* ---------------- 上屏文案 ---------------- */
@@ -371,7 +373,7 @@ export const WORKBENCH_UI = {
   sampleNote: '示例数据 · 基准时刻 {time}',
   navToggle: '收起导航',
   navExpand: '展开导航',
-  search: '搜索',
+  search: '搜索菜单',
   colorMode: '深色模式',
 
   pulse: {
@@ -389,7 +391,7 @@ export const WORKBENCH_UI = {
     summary: '近 {range} 共 {count} 次登录 · 峰值 {peakLabel}（{peak} 次）· 平均每{unit} {mean} 次',
     empty: '所选范围内没有登录记录',
     deltaUnavailable: '无可比周期',
-    chartHint: '左右方向键或指针移动查看每个时间桶',
+    chartHint: '轻触、移动指针或按左右键查看读数',
   },
 
   /** 两张侧卡共用一个 Widget，Registry 里的注册标题 */
@@ -412,16 +414,19 @@ export const WORKBENCH_UI = {
 
   operationVolume: {
     title: '近 7 天操作量',
-    caliber: '按自然日统计的操作条数',
+    breakdown: '{date} · 成功 {ok} · 失败 {failed}',
+    legend: '成功 / 失败',
     unit: '次',
     empty: '近 7 天没有操作记录',
   },
 
   operationSuccess: {
     title: '操作成功率',
-    caliber: '近 24 小时成功条数 ÷ 操作总条数',
+    caliber: '近 24 小时',
+    count: '操作总数',
+    ok: '成功',
+    failed: '失败',
     unit: '%',
-    detail: '成功 {ok} / 共 {total} 条',
     empty: '暂无操作',
   },
 

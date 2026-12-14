@@ -88,12 +88,12 @@ const READY_EXPRESSION = `(async () => {
   const app = document.querySelector('#app')
   if (!app || app.childElementCount === 0) return false
   await document.fonts.ready
-  return document.fonts.status === 'loaded'
+  return document.visibilityState === 'visible' && document.fonts.status === 'loaded'
 })()`
 
 const QUIET_MS = 300
 const SETTLE_TIMEOUT_MS = 30000
-const STABLE_ATTEMPTS = 6
+const STABLE_ATTEMPTS = 12
 const STABLE_GAP_MS = 250
 /**
  * 入场编排结束后卡片才退出合成层，退出前后各栅格一次、结果不同；
@@ -236,20 +236,13 @@ async function settle(cdp, inflight) {
 }
 
 async function capture(cdp) {
-  const { cssContentSize } = await cdp.send('Page.getLayoutMetrics')
-  const clip = {
-    x: 0,
-    y: 0,
-    width: Math.ceil(cssContentSize.width),
-    height: Math.ceil(cssContentSize.height),
-    scale: 1,
-  }
   const { data } = await cdp.send('Page.captureScreenshot', {
     format: 'png',
     captureBeyondViewport: true,
-    clip,
   })
-  return { bytes: Buffer.from(data, 'base64'), width: clip.width, height: clip.height }
+  const bytes = Buffer.from(data, 'base64')
+  // PNG IHDR 的尺寸是实际输出，不能用请求的裁切尺寸代替。
+  return { bytes, width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) }
 }
 
 /**
@@ -271,14 +264,20 @@ async function captureStable(cdp) {
  * 每个镜头起一个全新的浏览器实例：同一实例里连拍会带着上一镜头的合成器与栅格缓存，
  * 同一份构建两次跑基线时卡片区域的文字抗锯齿会飘，sha256 就对不上。
  */
-async function launchBrowser() {
+async function launchBrowser(viewport) {
   const debugPort = await findFreePort()
   const profileDir = await mkdtemp(join(tmpdir(), 'flux-baseline-'))
   const edge = spawn(
     findEdge(),
     [
       '--headless=new',
+      // 首次合成也用目标尺寸，防止慢启动时 dvh 和容器单位沿用默认小窗口。
+      `--window-size=${viewport.width},${viewport.height}`,
+      '--edge-skip-compat-layer-relaunch',
       '--disable-gpu',
+      '--disable-partial-raster',
+      '--disable-renderer-backgrounding',
+      '--disable-backgrounding-occluded-windows',
       '--hide-scrollbars',
       '--no-first-run',
       '--no-default-browser-check',
@@ -317,6 +316,8 @@ async function launchBrowser() {
     return {
       cdp,
       close: async () => {
+        // Windows 的 Edge 可能重新拉起浏览器，启动进程退出后仍需关闭实际持有页面的实例。
+        await Promise.race([cdp.send('Browser.close').catch(() => {}), sleep(1000)])
         cdp.close()
         await close()
       },
@@ -355,13 +356,15 @@ async function main() {
 
   try {
     for (const shot of SHOTS) {
-      const browser = await launchBrowser()
+      const viewport = shot.viewport ?? DEFAULT_VIEWPORT
+      const browser = await launchBrowser(viewport)
       const { cdp } = browser
       const inflight = new Set()
       const pageErrors = []
 
       try {
         await cdp.send('Page.enable')
+        await cdp.send('Page.bringToFront')
         await cdp.send('Network.enable')
         await cdp.send('Runtime.enable')
         cdp.on('Network.requestWillBeSent', ({ requestId }) => inflight.add(requestId))
@@ -372,14 +375,15 @@ async function main() {
         })
         await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: seedSource(shot) })
 
-        const viewport = shot.viewport ?? DEFAULT_VIEWPORT
         const mode = shot.mode ?? 'light'
-        await cdp.send('Emulation.setDeviceMetricsOverride', {
-          width: viewport.width,
-          height: viewport.height,
+        const metrics = {
+          ...viewport,
+          screenWidth: viewport.width,
+          screenHeight: viewport.height,
           deviceScaleFactor: 1,
           mobile: false,
-        })
+        }
+        await cdp.send('Emulation.setDeviceMetricsOverride', metrics)
         await cdp.send('Emulation.setEmulatedMedia', {
           features: [
             { name: 'prefers-reduced-motion', value: 'reduce' },
@@ -389,9 +393,40 @@ async function main() {
 
         await navigate(cdp, `${baseUrl}/${shot.hash}`)
         await settle(cdp, inflight)
+        // 在页面布局完成后固定整页的可见区域，避免每次截图临时覆盖模拟视口，
+        // 导致已有组件按浏览器初始窗口重算 vh、dvh 与容器单位。
+        const { cssContentSize } = await cdp.send('Page.getLayoutMetrics')
+        const area = {
+          x: 0,
+          y: 0,
+          width: Math.ceil(cssContentSize.width),
+          height: Math.ceil(cssContentSize.height),
+          scale: 1,
+        }
+        await cdp.send('Emulation.setDeviceMetricsOverride', { ...metrics, viewport: area })
         await sleep(HOLD_AFTER_SETTLE_MS)
-
+        const size = await evaluate(
+          cdp,
+          `(() => {
+          const shell = document.querySelector('.wb')
+          return [innerWidth, innerHeight, shell ? parseFloat(getComputedStyle(shell).minHeight) : innerHeight]
+        })()`,
+        )
+        if (
+          size[0] !== viewport.width ||
+          size[1] !== viewport.height ||
+          size[2] !== viewport.height
+        ) {
+          throw new Error(
+            `${shot.name} 视口不符，预期 ${viewport.width}×${viewport.height}，实际 ${size[0]}×${size[1]}，外壳最小高度 ${size[2]}`,
+          )
+        }
         const { bytes, width, height, stable } = await captureStable(cdp)
+        if (width !== area.width || height !== area.height) {
+          throw new Error(
+            `${shot.name} 截图不完整，预期 ${area.width}×${area.height}，实际 ${width}×${height}`,
+          )
+        }
         const file = `${shot.name}.png`
         await writeFile(join(OUT_DIR, file), bytes)
         const sha256 = createHash('sha256').update(bytes).digest('hex')

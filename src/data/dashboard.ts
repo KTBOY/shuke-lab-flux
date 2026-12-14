@@ -788,8 +788,8 @@ export interface LoginUi {
 }
 
 export const LOGIN_UI: LoginUi = {
-  slogan: '让固定容器里的颜色与材质活起来',
-  visualNote: '颜色实验室始终公开；仪表盘、用户管理与权限星图在登录之后',
+  slogan: '从颜色实验室\n到数据工作台',
+  visualNote: '登录后查看运营数据、管理团队成员，追溯每一项权限的来源。',
   title: '登录工作台',
   subtitle: '选一个演示身份进入管理区，实验室不登录也能逛',
   demoHint: '演示模式：任意非空密码即可登录，不校验真实凭据',

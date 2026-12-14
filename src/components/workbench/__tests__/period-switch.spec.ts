@@ -6,7 +6,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import LoginPulseCard from '@/components/workbench/LoginPulseCard.vue'
 import { createWorkbench, provideWorkbench } from '@/composables/useWorkbench'
 import type { WorkbenchContext } from '@/composables/useWorkbench'
@@ -34,6 +34,7 @@ function rangeButtons(wrapper: VueWrapper) {
 afterEach(() => {
   mounted?.unmount()
   mounted = null
+  vi.useRealTimers()
 })
 
 describe('LoginPulseCard 周期切换', () => {
@@ -85,6 +86,34 @@ describe('LoginPulseCard 周期切换', () => {
     expect(workbench.rangeId.value).toBe('30d')
     expect(wrapper.get('.pulse__total .sr-only').text()).toBe('750')
     expect(wrapper.get('.pulse__summary').text()).toContain('近 30 天 共 750 次登录')
+  })
+
+  it('每档折线穿过实际计数，键盘读数与末点一致', async () => {
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] })
+    const { wrapper, workbench } = mountCard()
+    for (const button of rangeButtons(wrapper)) {
+      await button.trigger('click')
+      await flushPromises()
+      await vi.advanceTimersByTimeAsync(850)
+      const { buckets } = workbench.snapshot.value.pulse
+      const max = Number(wrapper.get('.chart__guide').text())
+      const path = wrapper.get('.chart__line').attributes('d') ?? ''
+      const coords = [...path.matchAll(/[ML]([\d.]+) ([\d.-]+)/g)]
+      expect(coords.length).toBeGreaterThanOrEqual(buckets.length)
+      for (const [, , y] of coords) {
+        expect(Number(y)).toBeGreaterThanOrEqual(0)
+        expect(Number(y)).toBeLessThanOrEqual(100)
+      }
+      buckets.forEach((bucket, i) => {
+        const x = ((i * 100) / (buckets.length - 1)).toFixed(2)
+        const point = coords.find(([, left]) => left === x)
+        expect(Number(point?.[2])).toBeCloseTo(100 - (bucket.count * 100) / max, 1)
+      })
+      expect(wrapper.findAll('.chart__dot')).toHaveLength(buckets.length === 7 ? 7 : 1)
+      await wrapper.get('.chart__plot').trigger('keydown', { key: 'ArrowRight' })
+      expect(wrapper.get('.chart__foot').text()).toContain(buckets[buckets.length - 1].label)
+      expect(wrapper.get('.chart__cursor').element.getAttribute('style')).toContain('left: 100%')
+    }
   })
 
   it('连续快速切换：读数停在最后一次选择，忙状态收尾', async () => {

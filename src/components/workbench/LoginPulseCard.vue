@@ -25,33 +25,42 @@
 
     <div class="pulse__body">
       <div class="pulse__stats">
-        <p class="label muted">{{ ui.totalLabel }}</p>
+        <p class="sr-only">{{ ui.totalLabel }}</p>
         <p class="pulse__total tnum">
           <RollingNumber :value="summary.total" :grouping="true" intro />
           <span class="pulse__unit">{{ ui.countUnit }}</span>
         </p>
-        <p class="pulse__delta label">{{ ui.deltaLabel }} {{ deltaText }}</p>
+        <p class="pulse__delta label">
+          <b>{{ deltaText }}</b> {{ ui.deltaLabel }}
+        </p>
 
         <dl class="pulse__metrics">
           <div class="pulse__metric">
             <dt class="label muted">{{ ui.peakLabel }}</dt>
             <dd class="tnum">
               {{ peakCount }}
-              <span class="pulse__meta">{{ peakLabel }}</span>
+              <span class="sr-only">{{ peakLabel }}</span>
             </dd>
           </div>
           <div class="pulse__metric">
             <dt class="label muted">{{ ui.meanLabel }}</dt>
             <dd class="tnum">
               {{ meanText }}
-              <span class="pulse__meta">/ {{ range.unit }}</span>
+              <span class="sr-only">/ {{ range.unit }}</span>
             </dd>
+          </div>
+          <div class="pulse__metric">
+            <dt class="label muted">{{ ui.rangeLabel }}</dt>
+            <dd>{{ range.label }}</dd>
           </div>
         </dl>
 
-        <p class="pulse__caliber label muted">{{ range.caliber }}</p>
+        <p class="sr-only">{{ range.caliber }}</p>
 
         <div class="pulse__acts">
+          <button type="button" class="pulse__act pulse__act--primary" @click="openLog">
+            {{ ui.viewLog }} <AppIcon name="arrow-up-right" :size="14" />
+          </button>
           <button
             type="button"
             class="pulse__act"
@@ -59,9 +68,10 @@
             :aria-busy="refreshing"
             @click="onRefresh"
           >
-            {{ refreshing ? ui.refreshing : refreshed ? ui.refreshed : ui.refresh }}
+            <AppIcon name="history" :size="14" />{{
+              refreshing ? ui.refreshing : refreshed ? ui.refreshed : ui.refresh
+            }}
           </button>
-          <button type="button" class="pulse__act" @click="openLog">{{ ui.viewLog }}</button>
           <span class="sr-only" aria-live="polite">{{ refreshed ? ui.refreshed : '' }}</span>
         </div>
       </div>
@@ -77,12 +87,13 @@
       <p v-else class="pulse__empty muted">{{ ui.empty }}</p>
     </div>
 
-    <p v-if="summary.total > 0" class="pulse__summary muted">{{ summaryText }}</p>
+    <p v-if="summary.total > 0" class="pulse__summary sr-only">{{ summaryText }}</p>
   </section>
 </template>
 
 <script setup lang="ts">
 import { computed, onScopeDispose, ref } from 'vue'
+import AppIcon from '@/components/ui/AppIcon.vue'
 import PulseLineChart from '@/components/workbench/PulseLineChart.vue'
 import RollingNumber from '@/components/workbench/RollingNumber.vue'
 import { useWorkbench } from '@/composables/useWorkbench'
@@ -142,12 +153,14 @@ onScopeDispose(() => {
 
 <style scoped>
 .pulse {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  height: 100%;
-  padding: 18px;
+  --dur-state: 0.18s;
+  --ease: ease;
   container-type: inline-size;
+  background-image: radial-gradient(
+    ellipse 85% 105% at top left,
+    color-mix(in srgb, var(--studio-accent) 23%, var(--studio-accent-soft)),
+    transparent
+  );
 }
 
 .pulse__head {
@@ -156,25 +169,25 @@ onScopeDispose(() => {
 
 .pulse__ranges {
   display: inline-flex;
-  padding: 2px;
-  border-radius: var(--r-pill);
-  background: var(--studio-surface);
-  box-shadow: var(--sd-float);
+  padding: 3px;
+  border-radius: var(--r-control);
+  background: var(--studio-line);
 }
 
 .pulse__range {
-  padding: 4px 10px;
-  border-radius: var(--r-pill);
+  padding: 5px 12px;
+  border-radius: var(--r-control);
   color: var(--studio-ink-muted);
   font-size: var(--fs-label);
   transition:
-    background-color 0.18s ease,
-    color 0.18s ease;
+    background-color var(--dur-state) var(--ease),
+    color var(--dur-state) var(--ease);
 }
 
 /* 选中态除底色外还加粗：颜色之外留一条文字线索 */
 .pulse__range--on {
-  background: var(--studio-accent);
+  background: var(--studio-surface);
+  box-shadow: var(--sd-panel);
   color: var(--c-ink);
   font-weight: 600;
 }
@@ -182,9 +195,9 @@ onScopeDispose(() => {
 .pulse__body {
   display: grid;
   flex: 1;
-  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.6fr);
+  grid-template-columns: minmax(214px, 0.8fr) minmax(0, 1.25fr);
   gap: 18px;
-  min-height: 0;
+  min-height: 216px;
 }
 
 .pulse__stats {
@@ -195,47 +208,43 @@ onScopeDispose(() => {
 
 .pulse__total {
   display: flex;
-  align-items: baseline;
+  align-items: flex-start;
+  margin-top: auto;
   gap: 6px;
-  font-size: var(--fs-display);
+  font-size: var(--fs-pulse);
   font-weight: 600;
   letter-spacing: -0.02em;
   line-height: 1.1;
 }
 
 .pulse__unit {
+  padding-top: 9px;
   font-size: var(--fs-title);
   font-weight: 400;
   color: var(--studio-ink-muted);
 }
 
-.pulse__meta {
-  font-size: var(--fs-label);
-  font-weight: 400;
-  color: var(--studio-ink-muted);
-}
-
-.pulse__delta {
-  margin-top: 6px;
+.pulse__delta b {
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: var(--r-pill);
+  background: var(--studio-accent-soft);
+  color: var(--studio-ink);
+  margin-right: 6px;
 }
 
 .pulse__metrics {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  margin-top: auto;
+  display: flex;
+  gap: 24px;
+  margin: 16px 0 auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--studio-line);
 }
 
 .pulse__metric dd {
-  display: flex;
-  align-items: baseline;
-  gap: 4px;
-  margin: 0;
-  font-size: var(--fs-metric);
-}
-
-.pulse__caliber {
-  margin-top: 10px;
+  margin: 2px 0 0;
+  font-size: var(--fs-title);
+  font-weight: 600;
 }
 
 .pulse__acts {
@@ -246,14 +255,25 @@ onScopeDispose(() => {
 }
 
 .pulse__act {
-  padding: 4px 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 84px;
+  padding: 7px 10px;
   border: 1px solid var(--c-hairline);
   border-radius: var(--r-pill);
   background: var(--studio-surface);
   font-size: var(--fs-label);
   transition:
-    border-color 0.16s ease,
-    transform 0.18s ease;
+    border-color var(--dur-state) var(--ease),
+    transform var(--dur-state) var(--ease);
+}
+
+.pulse__act--primary {
+  background: var(--studio-ink);
+  color: var(--studio-surface);
+  box-shadow: var(--sd-panel);
 }
 
 .pulse__act:not(:disabled):hover {
@@ -274,10 +294,7 @@ onScopeDispose(() => {
 
 .pulse__chart {
   min-width: 0;
-}
-
-.pulse__summary {
-  font-size: var(--fs-label);
+  margin: 22px 8px 0;
 }
 
 .pulse__empty {
@@ -292,8 +309,15 @@ onScopeDispose(() => {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .pulse__metrics {
-    margin-top: 12px;
+  .pulse__chart {
+    min-height: 180px;
+    margin-top: 0;
+  }
+  .pulse__range {
+    padding: 7px 9px;
+  }
+  .pulse__acts {
+    margin-top: 18px;
   }
 }
 </style>

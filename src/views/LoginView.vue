@@ -369,7 +369,7 @@ function onQuickEntry(): void {
   --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
   --dur-login-feedback: 0.18s;
   display: grid;
-  grid-template-columns: 1.05fr 1fr;
+  grid-template-columns: minmax(0, 1.36fr) minmax(420px, 1fr);
   min-height: 100vh;
   min-height: 100dvh;
   background: var(--c-canvas);
@@ -378,21 +378,28 @@ function onQuickEntry(): void {
 /* —— 右侧表单面：全程令牌，深色模式下自动换深面 —— */
 .login__form-side {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
-  padding: 28px 22px;
+  padding: 18px 24px;
   animation: rise-in 0.5s var(--ease-out) 0.08s backwards;
 }
 
 .login__form {
   display: flex;
   flex-direction: column;
-  gap: 13px;
-  width: min(400px, 100%);
+  gap: 9px;
+  width: min(446px, 100%);
+  padding: 24px;
+  background: var(--c-surface);
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-panel);
+  box-shadow: var(--sd-panel);
+  min-width: 0;
 }
 
 .login__title {
   font-size: var(--fs-metric);
-  font-weight: 500;
+  font-weight: 600;
   letter-spacing: -0.02em;
 }
 
@@ -408,10 +415,13 @@ function onQuickEntry(): void {
   border-radius: var(--r-card);
   background: var(--c-surface-card);
   color: var(--c-ink-2);
-  font-size: var(--fs-mini);
+  font-size: var(--fs-label);
   line-height: 1.55;
 }
 
+.login__field .label {
+  font-size: var(--fs-caption);
+}
 .login__field {
   display: flex;
   flex-direction: column;
@@ -437,8 +447,8 @@ function onQuickEntry(): void {
   height: 46px;
   padding: 0 14px;
   border: 1px solid var(--c-line);
-  border-radius: var(--r-card);
-  background: var(--c-surface);
+  border-radius: var(--r-control);
+  background: var(--c-canvas);
   color: var(--c-ink);
   font: inherit;
   font-size: var(--fs-body);
@@ -532,6 +542,9 @@ select.login__input {
   border-color: var(--c-ink-4);
 }
 
+.login__remember input {
+  accent-color: var(--c-dark);
+}
 .login__remember {
   display: flex;
   align-items: center;
@@ -605,7 +618,7 @@ select.login__input {
     var(--c-accent) 52%,
     var(--c-accent-deep)
   );
-  box-shadow: 0 0 15px var(--c-accent-deep);
+  box-shadow: var(--sd-orb);
   opacity: 0;
   transform: scale(0.45);
   transition:
@@ -754,12 +767,15 @@ select.login__input {
 @media (max-width: 900px) {
   .login {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 1fr auto;
   }
 
-  /* 表单先上屏：窄屏用户是来登录的，左栏压到下面 */
+  .login__form {
+    padding: 16px;
+  }
   .login__form-side {
     order: -1;
-    place-items: start center;
+    place-items: center;
     padding: 24px 16px 20px;
   }
 }

@@ -7,6 +7,11 @@
   <section v-if="copy" class="panel metric">
     <header class="panel__head">
       <h2 class="panel__title">{{ copy.title }}</h2>
+      <AppIcon
+        class="metric__icon"
+        :name="config.metric === 'api-calls' ? 'zap' : 'people'"
+        :size="19"
+      />
     </header>
 
     <p class="metric__value tnum">
@@ -18,6 +23,7 @@
 </template>
 
 <script setup lang="ts">
+import AppIcon from '@/components/ui/AppIcon.vue'
 import { computed } from 'vue'
 import { useWorkbench } from '@/composables/useWorkbench'
 import { WORKBENCH_UI, isWorkbenchMetricId } from '@/data/workbench'
@@ -45,26 +51,26 @@ const value = computed(() =>
 </script>
 
 <style scoped>
-.metric {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  height: 100%;
-  padding: 16px;
+.metric .panel__head {
+  color: var(--studio-ink-muted);
+}
+.metric__icon {
+  color: var(--c-tick-mid);
 }
 
 .metric__value {
   display: flex;
-  align-items: baseline;
+  align-items: flex-start;
   gap: 6px;
-  margin-top: auto;
-  font-size: var(--fs-kpi);
+  margin-block: auto;
+  font-size: var(--fs-display);
   font-weight: 600;
   letter-spacing: -0.02em;
   line-height: 1.1;
 }
 
 .metric__unit {
+  padding-top: 4px;
   font-size: var(--fs-title);
   font-weight: 400;
   color: var(--studio-ink-muted);
