@@ -70,3 +70,8 @@ cmp public/flux/index.html dist/flux/index.html   # 冻结文件未被改动
 
 - `assets/` 下约 24 MB 的 GIF/MP4 直接进库、无 Git LFS,且文件名非 ASCII。
 - 旧版提交信息有无空格风格(`feat:增加图片`),commitlint 只约束新提交。
+
+## FLUX 双模型协作
+
+- 用户调用 `$flux-dev` 或明确要求 FLUX 多角色协作时，由主控按 [.agents/skills/flux-dev/SKILL.md](.agents/skills/flux-dev/SKILL.md) 选择阶段并派发。仅分析或规划时不实施。用户只调用通用 `$dual-dev` 时沿用通用流程并遵守本文件。
+- 视觉参考沿用 flux-visual-review，交互动效用 flux-motion，WebGL 用 flux-graphics。单个文件同一时刻只有一名作者。具体模式、证据与检查见[协作指南](docs/agent-workflow/README.md)。
