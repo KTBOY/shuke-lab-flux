@@ -118,6 +118,7 @@ function createChart(el: HTMLElement, width: number): FoldBarChart {
     state: { defaultActive: Math.max(0, data.length - 1) },
     valueFormat: (value) => formatCount(value),
     style: {
+      stripePattern: { enabled: true },
       barGradient: {
         normal: [[0, 'color-mix(in srgb,var(--c-accent) 55%,transparent)']],
       },
