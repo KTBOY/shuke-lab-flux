@@ -14,6 +14,7 @@
             <h1 class="wb-page__title">{{ greetingText }}</h1>
             <p class="label muted">{{ greetingHint }}</p>
           </div>
+          <WorkbenchSketch />
           <p class="wb-page__sample label muted">{{ sampleNote }}</p>
         </header>
 
@@ -40,6 +41,7 @@
 import { computed, onMounted, onScopeDispose, ref, watch } from 'vue'
 import type { CSSProperties } from 'vue'
 import LoginActivityDialog from '@/components/workbench/LoginActivityDialog.vue'
+import WorkbenchSketch from '@/components/workbench/WorkbenchSketch.vue'
 import WorkbenchShell from '@/components/workbench/WorkbenchShell.vue'
 import { useAuth } from '@/composables/useAuth'
 import { createWorkbench, provideWorkbench } from '@/composables/useWorkbench'

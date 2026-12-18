@@ -5,25 +5,21 @@
 -->
 <template>
   <section v-if="copy" class="panel metric">
-    <header class="panel__head">
-      <h2 class="panel__title">{{ copy.title }}</h2>
-      <AppIcon
-        class="metric__icon"
-        :name="config.metric === 'api-calls' ? 'zap' : 'people'"
-        :size="19"
-      />
-    </header>
+    <h2 class="panel__title">{{ copy.title }}</h2>
 
-    <p class="metric__value tnum">
-      {{ formatCount(value) }}
-      <span class="metric__unit">{{ copy.unit }}</span>
-    </p>
+    <div class="panel__head">
+      <p class="metric__value tnum">
+        {{ formatCount(value) }}
+        <span class="metric__unit">{{ copy.unit }}</span>
+      </p>
+      <WorkbenchSketch :kind="config.metric === 'api-calls' ? 'plane' : 'people'" />
+    </div>
     <p class="label muted">{{ value === 0 ? copy.empty : copy.caliber }}</p>
   </section>
 </template>
 
 <script setup lang="ts">
-import AppIcon from '@/components/ui/AppIcon.vue'
+import WorkbenchSketch from './WorkbenchSketch.vue'
 import { computed } from 'vue'
 import { useWorkbench } from '@/composables/useWorkbench'
 import { WORKBENCH_UI, isWorkbenchMetricId } from '@/data/workbench'
@@ -51,11 +47,11 @@ const value = computed(() =>
 </script>
 
 <style scoped>
-.metric .panel__head {
+.metric .panel__title {
   color: var(--studio-ink-muted);
 }
-.metric__icon {
-  color: var(--c-tick-mid);
+.metric .panel__head {
+  margin-block: auto;
 }
 
 .metric__value {
