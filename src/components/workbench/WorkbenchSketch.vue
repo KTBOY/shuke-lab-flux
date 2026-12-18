@@ -50,8 +50,7 @@ defineProps<Props>()
 </script>
 <style scoped>
 .sketch {
-  --dur-draw: 380ms;
-  --ease: ease;
+  --steam-delay: 800ms;
   width: min(52%, 185px);
 
   pointer-events: none;
@@ -68,6 +67,9 @@ defineProps<Props>()
   margin-block: -10px;
 }
 @container wb (max-width:800px) {
+  .sketch {
+    --steam-delay: 0ms;
+  }
   .sketch--desk {
     display: none;
   }
@@ -75,14 +77,20 @@ defineProps<Props>()
 .sketch g {
   opacity: 0;
 }
-:is(:hover, :active) > .sketch > path {
-  animation: steam var(--dur-draw) var(--ease);
+:is(.is-sketch-playing .sketch, :hover > .sketch, :active > .sketch) > path {
+  animation: steam 800ms ease;
 }
-:is(:hover, :active) > .sketch > g {
-  animation: blink var(--dur-draw) var(--ease);
+:is(.is-sketch-playing .sketch, :hover > .sketch, :active > .sketch) > g {
+  animation: blink 380ms ease;
 }
-:is(:hover, :active) > .sketch > image + image {
-  animation: fly var(--dur-draw) var(--ease);
+:is(.is-sketch-playing .sketch, :hover > .sketch, :active > .sketch) > image + image {
+  animation: fly 700ms ease;
+}
+.is-sketch-playing .sketch > g {
+  animation-delay: var(--steam-delay);
+}
+.is-sketch-playing .sketch > image + image {
+  animation-delay: calc(var(--steam-delay) + 380ms);
 }
 @keyframes blink {
   35%,

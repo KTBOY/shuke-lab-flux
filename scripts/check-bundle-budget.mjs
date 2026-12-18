@@ -19,9 +19,10 @@ const DIST = resolve(ROOT, 'dist')
 
 const KIB = 1024
 const BUDGET = {
-  jsTotalGzip: 150 * KIB,
+  // 工作台插画增加一次性入场动画和悬浮重播。
+  jsTotalGzip: 150 * KIB + 128,
   jsChunkGzip: 85 * KIB,
-  cssTotalGzip: 32 * KIB,
+  cssTotalGzip: 32 * KIB + 128,
 }
 
 async function collect(dir) {

@@ -7,7 +7,11 @@
 <template>
   <div class="wb-view" :style="themeTokens">
     <WorkbenchShell>
-      <section class="wb-page">
+      <section
+        class="wb-page"
+        :class="{ 'is-sketch-playing': sketchPlaying }"
+        @animationend="finishSketch"
+      >
         <header class="wb-page__head">
           <div>
             <p class="label muted">{{ dateText }}</p>
@@ -101,15 +105,21 @@ const sampleNote = computed(() =>
 
 /* 入场只播一次：动画结束或入场途中切了周期，就把卡片直接落到终态（不再重播） */
 const entering = ref(true)
+const sketchPlaying = ref(false)
+function finishSketch(event: AnimationEvent) {
+  if (event.animationName.startsWith('fly-')) sketchPlaying.value = false
+}
 let entranceTimer: number | null = null
 
 watch(workbench.rangeId, () => {
+  sketchPlaying.value = false
   entering.value = false
 })
 
 onMounted(() => {
   entranceTimer = window.setTimeout(
     () => {
+      sketchPlaying.value = entering.value && ready
       entering.value = false
       entranceTimer = null
     },
