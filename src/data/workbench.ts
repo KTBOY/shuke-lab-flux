@@ -417,6 +417,9 @@ export const WORKBENCH_UI = {
     failed: '失败',
     unit: '%',
     empty: '暂无操作',
+    allLogs: '查看全部操作 →',
+    logs: '查看{result}记录（{count}）→',
+    times: '次',
   },
 
   dataScope: {

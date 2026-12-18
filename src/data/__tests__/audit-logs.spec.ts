@@ -7,8 +7,8 @@ import {
   filterAuditRecords,
   AUDIT_UI,
 } from '@/data/audit-logs'
-import { WORKBENCH_RANGES } from '@/data/workbench'
-import { rangeWindow, buildBuckets } from '@/data/workbenchStats'
+import { WORKBENCH_SOURCE, WORKBENCH_RANGES } from '@/data/workbench'
+import { buildWorkbenchSnapshot, rangeWindow, buildBuckets } from '@/data/workbenchStats'
 
 const logins = auditRecords('login')
 const operations = auditRecords('operation')
@@ -86,4 +86,16 @@ describe('日志筛选、分时计数与导出', () => {
       auditCsv(filterAuditRecords(operations, week, '', '')).split('\r\n').length,
     ).toBeGreaterThan(16)
   })
+})
+
+it('成功率卡与操作日志的失败 ID 和统计数量一致', () => {
+  const day = rangeWindow(WORKBENCH_RANGES[0])
+  const { operationSuccess } = buildWorkbenchSnapshot(WORKBENCH_SOURCE, WORKBENCH_RANGES[2])
+  const rows = filterAuditRecords(operations, day, '', 'failed')
+  expect(rows).toHaveLength(operationSuccess.total - operationSuccess.ok)
+  expect(rows.map((row) => row.id)).toEqual(
+    WORKBENCH_SOURCE.operationEvents
+      .filter((e) => e.occurredAt >= day.from && e.occurredAt < day.to && e.result === 'failed')
+      .map((e) => e.id),
+  )
 })

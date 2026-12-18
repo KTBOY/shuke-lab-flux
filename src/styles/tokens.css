@@ -25,6 +25,10 @@
   --star-accent-soft: #edf4de;
   --star-glow: #c9e69b;
   --c-heat: #679d36;
+  --c-gauge: #12695c;
+  --c-mint: #38d4ad;
+  --c-ocean: #177d74;
+  --c-total: #355d88;
   --c-failure: #af403c;
 
   /* 中性色 */
@@ -111,6 +115,9 @@
   --c-tick-mid: rgba(244, 241, 234, 0.45);
   --c-tick-soft: rgba(244, 241, 234, 0.28);
   --c-heat: #abd86d;
+  --c-gauge: #76ebcb;
+  --c-total: #a6caff;
+  --c-ocean: #32aa99;
   --c-failure: #ff9e95;
   --c-ink: #f4f1ea;
   --c-ink-2: #c8c3b8;

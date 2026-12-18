@@ -8,7 +8,7 @@
           class="audit__button"
           type="button"
           :aria-pressed="range.id === rangeId"
-          @click="rangeId = range.id"
+          @click="changeRange(range.id)"
         >
           {{ range.label }}
         </button>
@@ -244,6 +244,7 @@
 </template>
 
 <script setup lang="ts">
+import { useRoute, useRouter } from 'vue-router'
 import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import AppSelect from '@/components/ui/AppSelect.vue'
 import type { SelectOption } from '@/components/ui/select'
@@ -349,7 +350,37 @@ watch(heat, () => {
   preview.value = null
 })
 
+const route = useRoute()
+const router = useRouter()
+let clearing = false
+watch(
+  [() => props.kind, () => route.query.result],
+  ([kind, value]) => {
+    if (clearing && value === undefined && kind === 'operation') {
+      clearing = false
+      return
+    }
+    clearing = false
+    rangeId.value = kind === 'operation' ? '24h' : '7d'
+    draftQuery.value = query.value = ''
+    draftResult.value = result.value =
+      kind === 'operation' && (value === 'failed' || value === 'success') ? value : ''
+  },
+  { immediate: true },
+)
+
+function changeRange(id: WorkbenchRangeId) {
+  rangeId.value = id
+  clearEntry()
+}
+function clearEntry() {
+  if (props.kind !== 'operation' || route.query.result === undefined) return
+  clearing = true
+  void router.replace({ query: { ...route.query, result: undefined }, hash: route.hash })
+}
+
 function applyFilters(): void {
+  clearEntry()
   query.value = draftQuery.value
   result.value = draftResult.value
   page.value = 1
