@@ -52,9 +52,19 @@ describe('编辑操作栏关闭后的键盘焦点', () => {
 })
 
 describe('参数配置 · 主题', () => {
-  it('主题区直接内嵌颜色实验室界面', () => {
+  it('实验室默认收起，切换时保留实例并暂停流动', async () => {
     const view = openTools('settings')
-    expect(view.find('.studio-stub').exists()).toBe(true)
+    const toggle = view.get('.tools__lab-toggle')
+    const studio = view.get('.studio-stub')
+    expect(studio.isVisible()).toBe(false)
+    await toggle.trigger('click')
+    expect(toggle.attributes('aria-expanded')).toBe('true')
+    expect(studio.isVisible()).toBe(true)
+    expect(studio.attributes('active')).toBe('true')
+    await toggle.trigger('click')
+    expect(view.get('.studio-stub').element).toBe(studio.element)
+    expect(studio.attributes('active')).toBe('false')
+    expect(studio.isVisible()).toBe(false)
     view.unmount()
   })
 })

@@ -1,15 +1,15 @@
 <!--
  * @Author: zlc
  * @Description: FLUX 颜色工作室 UI —— 头部说明与操作、左侧主题筛选与计数器、预览面板与六张 WebGL 胶囊；
- *               首页与参数配置的主题区共用同一份界面，embedded 只收掉页面级外边距并把标题降为 h2
+ *               首页与参数配置的主题区共用同一份界面，embedded 使用紧凑工具栏，标题由设置页提供
 -->
 <template>
   <div class="studio" :class="{ 'studio--embedded': embedded }">
     <header class="head">
-      <div class="head__meta">
-        <component :is="embedded ? 'h2' : 'h1'" class="head__title">
+      <div v-if="!embedded" class="head__meta">
+        <h1 class="head__title">
           {{ COLOR_LAB_ENTRY.title }}
-        </component>
+        </h1>
         <p class="head__desc">{{ COLOR_LAB_ENTRY.desc }}</p>
         <p class="head__hint">
           <AppIcon name="disc" :size="12" class="head__hint-icon" />
@@ -122,7 +122,7 @@
           :theme="theme"
           :seed="index * 13.7 + 1"
           :visible="visibleIds.has(theme.id)"
-          :running="flowRunning"
+          :running="active && flowRunning"
           :selectable="true"
           :selected="selectedTheme?.id === theme.id"
           :style="{ '--i': index }"
@@ -150,9 +150,10 @@ defineOptions({ name: 'Flux-Studio' })
 
 interface Props {
   embedded?: boolean
+  active?: boolean
 }
 
-withDefaults(defineProps<Props>(), { embedded: false })
+withDefaults(defineProps<Props>(), { embedded: false, active: true })
 
 interface FilterOption {
   id: string
@@ -301,6 +302,25 @@ onScopeDispose(() => {
 
 .studio--embedded {
   margin: 0;
+  gap: 14px;
+}
+.studio--embedded .head__actions {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.studio--embedded .pill {
+  gap: 4px;
+  padding: 4px 8px;
+  min-height: 30px;
+  border-radius: var(--r-control);
+  box-shadow: none;
+}
+.studio--embedded .filter {
+  padding: 6px 9px;
+}
+.studio--embedded .body,
+.studio--embedded .grid {
+  gap: 16px;
 }
 
 /* —— 头部 —— */

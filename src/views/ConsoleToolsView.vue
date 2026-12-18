@@ -22,7 +22,6 @@
     </template>
     <section class="tools" @input="rememberEdit">
       <template v-if="kind === 'settings'">
-        <FluxStudio embedded />
         <div class="panel tools__panel tools__setting">
           <div>
             <h2>{{ ui.appearance }}</h2>
@@ -41,6 +40,34 @@
                 :value="mode.id"
               />{{ mode.label }}
             </label>
+          </div>
+        </div>
+        <div class="panel tools__panel">
+          <div class="tools__setting">
+            <div>
+              <h2>{{ COLOR_LAB_NAV_LABEL }}</h2>
+              <p class="muted">{{ ui.current }} · {{ currentTheme?.cn ?? ui.defaultTheme }}</p>
+            </div>
+            <button
+              type="button"
+              class="tools__button tools__lab-toggle"
+              aria-controls="settings-lab"
+              :aria-expanded="labOpen"
+              @click="labOpen = !labOpen"
+            >
+              <span class="tools__palette" aria-hidden="true">
+                <i
+                  v-for="theme in FLUX_THEMES"
+                  :key="theme.id"
+                  :style="{ backgroundColor: theme.paid }"
+                />
+              </span>
+              {{ labOpen ? ui.closeLab : ui.openLab }}
+              <AppIcon :name="labOpen ? 'chevron-up' : 'chevron-down'" :size="14" />
+            </button>
+          </div>
+          <div id="settings-lab" v-show="labOpen" class="tools__lab">
+            <FluxStudio embedded :active="labOpen" />
           </div>
         </div>
         <div class="panel tools__panel tools__setting">
@@ -215,6 +242,10 @@
 
 <script setup lang="ts">
 import { computed, ref, watch, nextTick, onScopeDispose, useTemplateRef } from 'vue'
+import AppIcon from '@/components/ui/AppIcon.vue'
+import { COLOR_LAB_NAV_LABEL } from '@/data/dashboard'
+import { FLUX_THEMES } from '@/data/fluxThemes'
+import { useDashboardTheme } from '@/composables/useDashboardTheme'
 import FluxStudio from '@/components/flux/FluxStudio.vue'
 import WorkbenchShell from '@/components/workbench/WorkbenchShell.vue'
 import { useColorMode } from '@/composables/useColorMode'
@@ -238,6 +269,8 @@ interface Props {
 
 const props = defineProps<Props>()
 const ui = SETTINGS_UI
+const labOpen = ref(false)
+const { currentTheme } = useDashboardTheme()
 
 const { preference, colorMode, setColorPreference } = useColorMode()
 const savedCaptcha = ref(isDemoCaptchaEnabled())
@@ -465,6 +498,29 @@ function downloadExample(): void {
 }
 .tools__button {
   cursor: pointer;
+}
+.tools__lab-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  min-height: 32px;
+}
+.tools__palette {
+  display: flex;
+  padding-left: 3px;
+}
+.tools__palette i {
+  width: 11px;
+  height: 11px;
+  margin-left: -3px;
+  border: 1px solid var(--c-surface);
+  border-radius: var(--r-pill);
+}
+.tools__lab {
+  margin-top: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--c-line);
 }
 .tools__button[aria-pressed='false'] {
   background: none;

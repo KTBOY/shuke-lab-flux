@@ -40,6 +40,72 @@ async function openMap(url: string) {
 }
 
 describe('权限图分层导航', () => {
+  it('从详情及星图均可预览另一侧对应的菜单，退出时清除高亮', async () => {
+    const { wrapper, router } = await openMap('/permissions?kind=role&id=super')
+    try {
+      const menu = wrapper.get('[data-node="dashboard"]')
+      const chip = wrapper.get('.star-map__group button')
+      await chip.trigger('pointerenter')
+      expect(menu.element.closest('.star-map__item')?.classList.contains('is-linked')).toBe(true)
+      await chip.trigger('pointerleave')
+      expect(wrapper.find('.is-linked').exists()).toBe(false)
+      await menu.trigger('focus')
+      expect(chip.classes()).toContain('is-linked')
+      expect(router.currentRoute.value.query).toEqual({ kind: 'role', id: 'super' })
+      await wrapper.get('.star-map__close').trigger('click')
+      await flushPromises()
+      expect(wrapper.find('.star-map__control.is-linked').exists()).toBe(false)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('暂停期间切到减弱动效，追溯直接完成并释放监听', async () => {
+    const motion = Object.assign(new EventTarget(), { matches: false })
+    const remove = vi.spyOn(motion, 'removeEventListener')
+    vi.stubGlobal('matchMedia', () => motion)
+    vi.stubGlobal(
+      'requestAnimationFrame',
+      vi.fn(() => 1),
+    )
+    const { wrapper } = await openMap('/permissions?kind=user&id=zhou-mingyuan')
+    try {
+      const pause = wrapper.get('.star-map__controls button:nth-child(2)')
+      await pause.trigger('click')
+      motion.matches = true
+      motion.dispatchEvent(new Event('change'))
+      await flushPromises()
+      expect(pause.attributes('disabled')).toBeDefined()
+      expect(wrapper.findAll('.star-map__item.is-traced')).toHaveLength(PERMISSION_MENUS.length)
+      expect(wrapper.find('.star-map__dot[visibility="visible"]').exists()).toBe(false)
+    } finally {
+      wrapper.unmount()
+    }
+    expect(remove).toHaveBeenCalledWith('change', expect.any(Function))
+  })
+
+  it('切换同一用户的授权角色只追溯该角色，保留全部有效菜单', async () => {
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
+    vi.stubGlobal('matchMedia', () => ({ ...reduced, matches: true }))
+    const { wrapper, router } = await openMap('/permissions?kind=user&id=chen-jiahe')
+    try {
+      const picker = wrapper.get('.star-map__route [role="combobox"]')
+      expect(wrapper.findAll('.is-traced.star-map__item')).toHaveLength(5)
+      await picker.trigger('click')
+      const editor = document.querySelectorAll<HTMLElement>('[role="option"]')[1]
+      editor.click()
+      await flushPromises()
+      expect(picker.text()).toContain('编辑')
+      expect(wrapper.findAll('.is-traced.star-map__item')).toHaveLength(3)
+      expect(wrapper.find('[data-node="dictionary"]').exists()).toBe(true)
+      expect(wrapper.find('[data-node="schedule"]').exists()).toBe(false)
+      expect(wrapper.findAll('dd').map((item) => item.text())).toEqual(['2', '6'])
+      expect(router.currentRoute.value.query).toEqual({ kind: 'user', id: 'chen-jiahe' })
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
   it.each([
     ['/permissions?kind=role&id=super', 'role', 'super'],
     ['/menus?kind=menu&id=settings', 'system', 'settings'],
