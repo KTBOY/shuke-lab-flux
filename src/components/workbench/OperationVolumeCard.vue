@@ -1,7 +1,7 @@
 <!--
  * @Author: zlc
  * @Description: 近 7 天操作量卡 —— 七个自然日柱条改用 sk-chart-duo 折纸柱图渲染，
- *               柱高与柱顶计数来自数据层的日桶；悬停读数与读屏播报同读当前柱，跟随主题与深浅重建。
+ *               使用蓝色折纸皮肤，悬停读数与读屏播报同读当前柱。
 -->
 <template>
   <section class="panel volume">
@@ -12,20 +12,18 @@
 
     <p v-if="total === 0" class="volume__empty muted">{{ ui.empty }}</p>
     <template v-else>
-      <div ref="host" class="volume__chart" :style="chartBox"></div>
+      <div ref="host" class="volume__chart"></div>
       <p class="sr-only" aria-live="polite">{{ readout }}</p>
     </template>
   </section>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onScopeDispose, ref, watch } from 'vue'
+import { computed, onScopeDispose, ref, watch } from 'vue'
 import { FoldBarChart } from 'sk-chart-duo'
-import type { FoldBarDatum, ThemePack, TooltipPart } from 'sk-chart-duo'
-import { useColorMode } from '@/composables/useColorMode'
-import { useDashboardTheme } from '@/composables/useDashboardTheme'
+import type { FoldBarDatum, TooltipPart } from 'sk-chart-duo'
 import { useWorkbench } from '@/composables/useWorkbench'
-import { crestioChartTheme } from '@/data/crestioChartTheme'
+import { operationVolumeStyle } from '@/data/operation-volume-style'
 import { WORKBENCH_UI, fillWorkbenchText } from '@/data/workbench'
 import { formatCount } from '@/data/workbenchStats'
 import type { OperationBucket } from '@/data/workbenchStats'
@@ -45,10 +43,6 @@ interface VolumeDatum extends FoldBarDatum {
 
 const ui = WORKBENCH_UI.operationVolume
 const { snapshot } = useWorkbench()
-
-/** 图表高度（像素）：设计空间 1 CSS px = 1 单位，顶部留给日期与柱顶计数两行 */
-const CHART_HEIGHT = 132
-const chartBox = { height: `${CHART_HEIGHT}px` }
 
 const buckets = computed(() => snapshot.value.operationVolume.buckets)
 const total = computed(() => snapshot.value.operationVolume.total)
@@ -76,71 +70,32 @@ function readoutOf(datum: FoldBarDatum): string {
 
 const readout = ref('')
 
-function compactTheme(): ThemePack {
-  const pack = crestioChartTheme()
-
-  return {
-    ...pack,
-    tokens: {
-      ...pack.tokens,
-      number: { ...pack.tokens?.number, fontSize: 12, letterSpacing: '-0.2px' },
-      label: { ...pack.tokens?.label, fontSize: 11 },
-      tooltip: { ...pack.tokens?.tooltip, fontSize: 10 },
-    },
-  }
-}
-
 const host = ref<HTMLElement | null>(null)
 let chart: FoldBarChart | null = null
-let observer: ResizeObserver | null = null
-let frame = 0
-let lastWidth = 0
 
 function lastDatum(): VolumeDatum | undefined {
   const bucket = buckets.value[buckets.value.length - 1]
   return bucket ? toDatum(bucket) : undefined
 }
 
-function createChart(el: HTMLElement, width: number): FoldBarChart {
+function createChart(el: HTMLElement): FoldBarChart {
   const data = buckets.value.map(toDatum)
 
   return new FoldBarChart(el, {
     data,
-    width,
-    height: CHART_HEIGHT,
     ariaLabel: ui.title,
-    theme: compactTheme(),
-    padding: { top: 42, right: 4, bottom: 6, left: 4 },
-    stair: { bottomOffset: 2, topOffset: 4 },
-    fold: { run: Math.max(6, width / 75) },
-    axis: { ticks: [] },
-    xAxis: { showGrid: false },
-    state: { defaultActive: Math.max(0, data.length - 1) },
-    valueFormat: (value) => formatCount(value),
-    style: {
-      stripePattern: { enabled: true },
-      barGradient: {
-        normal: [[0, 'color-mix(in srgb,var(--c-accent) 55%,transparent)']],
-      },
-      labelY: 12,
-      numberY: 32,
-      washEnabled: false,
-      pill: { enabled: false },
-      fadeMask: { enabled: false },
-    },
+    theme: 'auto',
+    axis: { tickFormat: formatCount },
+    valueFormat: formatCount,
+    style: operationVolumeStyle,
     tooltip: {
-      height: 24,
-      radius: 8,
-      paddingX: 9,
-      offsetY: -28,
-      minY: CHART_HEIGHT - 28,
       formatter: (datum): TooltipPart[] => [{ text: readoutOf(datum), tone: 'b' }],
     },
   })
 }
 
-function mountChart(el: HTMLElement, width: number): void {
-  chart = createChart(el, width)
+function mountChart(el: HTMLElement): void {
+  chart = createChart(el)
   const fallback = lastDatum()
   readout.value = fallback ? readoutOf(fallback) : ''
   chart.on('column:enter', (payload) => {
@@ -151,47 +106,18 @@ function mountChart(el: HTMLElement, width: number): void {
   })
 }
 
-/** 主题或数据变化时按当前令牌整只重建（库没有换肤接口） */
-function rebuildChart(): void {
-  const el = host.value
-  if (!el || !chart) return
-  chart.destroy()
-  chart = null
-  mountChart(el, lastWidth)
-}
-
-const { themeVersion } = useDashboardTheme()
-watch(themeVersion, rebuildChart)
-
-const { colorModeVersion } = useColorMode()
-watch(colorModeVersion, rebuildChart)
-
-watch(dataKey, rebuildChart)
-
-onMounted(() => {
-  const el = host.value
-  if (!el) return
-
-  /* 入场动画期间卡片带 transform，getBoundingClientRect 会量到缩放后的宽度；clientWidth 是布局宽 */
-  lastWidth = el.clientWidth
-  mountChart(el, lastWidth)
-
-  observer = new ResizeObserver((entries) => {
-    const entry = entries[entries.length - 1]
-    if (!entry) return
-    const { width } = entry.contentRect
-    if (width < 1 || Math.abs(width - lastWidth) < 0.01) return
-    lastWidth = width
-
-    if (frame) cancelAnimationFrame(frame)
-    frame = requestAnimationFrame(() => chart?.resize(width, CHART_HEIGHT))
-  })
-  observer.observe(el)
-})
+/** 数据或容器变化时重建，确保事件回调读取当前的日桶。 */
+watch(
+  [host, dataKey],
+  ([el]) => {
+    chart?.destroy()
+    chart = null
+    if (el) mountChart(el)
+  },
+  { flush: 'post' },
+)
 
 onScopeDispose(() => {
-  if (frame) cancelAnimationFrame(frame)
-  observer?.disconnect()
   chart?.destroy()
   chart = null
 })

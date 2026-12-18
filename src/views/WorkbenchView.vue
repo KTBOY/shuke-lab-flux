@@ -29,6 +29,9 @@
             v-for="(widget, index) in widgets"
             :key="widget.id"
             class="wb-page__cell"
+            :class="{
+              'wb-page__cell--tall': widget.id === 'operation-volume' || widget.id === 'data-scope',
+            }"
             :style="cellStyle(widget, index)"
           >
             <StudioWidgetHost class="wb-page__host" :type="widget.type" :config="widget.config" />
@@ -208,6 +211,10 @@ function cellStyle(widget: WidgetInstanceSchema, index: number): CSSProperties {
   min-width: 0;
   animation: wb-spring-in var(--dur-in) var(--ease-entry) both;
   animation-delay: calc(var(--i) * var(--stagger));
+}
+
+.wb-page__cell--tall {
+  min-height: clamp(280px, 28cqi, 340px);
 }
 
 /* 入场结束或被周期切换打断：直接落终态，不再重播 */
