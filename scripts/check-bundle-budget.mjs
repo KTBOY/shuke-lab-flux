@@ -19,10 +19,11 @@ const DIST = resolve(ROOT, 'dist')
 
 const KIB = 1024
 const BUDGET = {
-  // 工作台插画增加一次性入场动画和悬浮重播。
-  jsTotalGzip: 150 * KIB + 128,
+  // 用户工作室与角色矩阵加入后实测约 152 KiB JS、32.7 KiB CSS。
+  jsTotalGzip: 153 * KIB,
   jsChunkGzip: 85 * KIB,
-  cssTotalGzip: 32 * KIB + 128,
+  // 操作日志小票含窄屏排版，实测 33.4 KiB。
+  cssTotalGzip: 33.5 * KIB,
 }
 
 async function collect(dir) {

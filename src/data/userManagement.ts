@@ -48,6 +48,13 @@ export interface PaginatedUsers {
 /* ---------------- 页面文案 ---------------- */
 export const USER_MANAGEMENT_UI = {
   title: '用户管理',
+  views: ['立体工作室', '角色矩阵', '用户列表'],
+  badge: '翻转工牌',
+  added: '新增',
+  lost: '移除',
+  unassigned: '未分配岗位',
+  direct: '工作室直属',
+  pending: '请先保存或取消角色修改',
   subtitle: '按部门和状态筛选账号，维护岗位与角色。',
   toPermissionMap: '查看权限星图',
   reset: '重置筛选',

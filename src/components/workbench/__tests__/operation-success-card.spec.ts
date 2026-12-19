@@ -20,6 +20,8 @@ it('临时预览不改已选链接，Escape 清除，主周期不改近一天统
   workbench.selectRange('30d')
   await nextTick()
   expect(view.text()).toContain('98.1%')
+  expect(view.text()).toContain('共 54 次操作')
+  expect(view.get('svg').element.style.getPropertyValue('--step')).toBe('5deg')
   const [ok, failed] = view.findAll('button')
   await failed.trigger('click')
   expect(view.text()).toContain('1.9%')
@@ -47,6 +49,7 @@ it('极小失败比例有标记，归零后清除选择，空窗口无链接', a
     await nextTick()
   }
   await set(9999, 10000)
+  expect(view.get('svg').element.style.getPropertyValue('--step')).toBe('360deg')
   expect(view.text()).toContain('>99.9%')
   expect(view.find('path').exists()).toBe(true)
   await view.findAll('button')[1].trigger('click')

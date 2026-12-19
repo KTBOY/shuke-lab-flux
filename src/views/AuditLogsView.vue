@@ -15,7 +15,34 @@
       </div>
     </template>
     <section class="audit" :style="studioTokens">
-      <dl class="audit__stats panel" aria-live="polite">
+      <section v-if="kind === 'operation'" class="receipt panel tnum" aria-live="polite">
+        <img :src="printer" alt="" />
+        <div class="receipt__main">
+          {{ ticket.rate }}
+          <strong>{{ rate }}<small v-if="records.length">%</small></strong>
+          <p>
+            <b>✓ {{ formatCount(records.length - failed.length) }} {{ ticket.ok }}</b> /
+            {{ ticket.total }} {{ formatCount(records.length) }} {{ ui.times }}
+          </p>
+          {{ formatCount(actorCount) }} {{ ticket.accounts }}　·　{{ formatCount(sourceCount) }}
+          {{ ticket.sources }}
+        </div>
+        <div class="receipt__stub">
+          <template v-if="latest">
+            <span
+              >{{ failed.length > 1 ? ticket.latest + ' · ' : ''
+              }}{{ formatDateTime(latest.occurredAt) }}</span
+            >
+            <strong>{{ formatCount(failed.length) }} {{ ticket.failed }}</strong>
+            <code>{{ latest.action }}</code>
+          </template>
+          <b v-else>{{ records.length ? ticket.clear : ui.empty }}</b>
+          <button v-if="result || latest" type="button" @click="toggleFailures">
+            {{ result ? ticket.all : ticket.inspect }}
+          </button>
+        </div>
+      </section>
+      <dl v-else class="audit__stats panel" aria-live="polite">
         <div v-for="item in metrics" :key="item.label" class="audit__stat">
           <dt>{{ item.label }}</dt>
           <dd class="tnum">{{ item.value }}</dd>
@@ -263,7 +290,14 @@ import type { AuditHeatCell, AuditKind, AuditRecord } from '@/data/audit-logs'
 import { downloadTextFile } from '@/data/download-text'
 import { WORKBENCH_RANGES, WORKBENCH_UI } from '@/data/workbench'
 import type { OperationResult, WorkbenchRangeId } from '@/data/workbench'
-import { buildBuckets, formatCount, formatDay, rangeWindow } from '@/data/workbenchStats'
+import {
+  buildBuckets,
+  formatCount,
+  formatDay,
+  rangeWindow,
+  formatDateTime,
+} from '@/data/workbenchStats'
+import printer from '@/assets/img/audit-printer.svg?no-inline'
 
 defineOptions({ name: 'Audit-Logs-View' })
 
@@ -314,20 +348,27 @@ const pageRows = computed(() =>
         : record.action,
   })),
 )
-const metrics = computed(() => {
+const ticket = ui.receipt
+const failed = computed(() => records.value.filter((r) => r.result === 'failed'))
+const latest = computed(() => failed.value[0])
+const actorCount = computed(() => new Set(records.value.map((r) => r.actor)).size)
+const sourceCount = computed(() => new Set(records.value.map((r) => r.source)).size)
+const rate = computed(() => {
   const total = records.value.length
-  const failures = records.value.filter((record) => record.result === 'failed').length
+  return total ? ((100 * (total - failed.value.length)) / total).toFixed(1) : '—'
+})
+const metrics = computed(() => {
   return [
-    { label: ui.count, value: formatCount(total) },
-    { label: ui.rate, value: total ? ((100 * (total - failures)) / total).toFixed(1) + '%' : '—' },
-    { label: ui.failures, value: formatCount(failures) },
+    { label: ui.count, value: formatCount(records.value.length) },
+    { label: ui.rate, value: records.value.length ? rate.value + '%' : '—' },
+    { label: ui.failures, value: formatCount(failed.value.length) },
     {
       label: ui.actors,
-      value: formatCount(new Set(records.value.map((record) => record.actor)).size),
+      value: formatCount(actorCount.value),
     },
     {
       label: ui.sources,
-      value: formatCount(new Set(records.value.map((record) => record.source)).size),
+      value: formatCount(sourceCount.value),
     },
   ]
 })
@@ -383,6 +424,11 @@ function applyFilters(): void {
   clearEntry()
   query.value = draftQuery.value
   result.value = draftResult.value
+  page.value = 1
+}
+function toggleFailures() {
+  clearEntry()
+  draftResult.value = result.value = result.value ? '' : 'failed'
   page.value = 1
 }
 
@@ -465,6 +511,115 @@ function downloadCsv(): void {
 </script>
 
 <style scoped>
+.receipt {
+  display: grid;
+  grid-template-columns: 31% 39% 30%;
+  align-items: center;
+  background: linear-gradient(107deg, var(--c-accent-soft), var(--c-surface) 60%);
+  overflow: hidden;
+  color: var(--c-ink-3);
+  font-size: var(--fs-caption);
+}
+.receipt img {
+  width: 90%;
+  max-width: 202px;
+  justify-self: center;
+}
+.receipt__main {
+  padding: 20px 8px;
+}
+.receipt__main strong {
+  display: block;
+  color: var(--c-ink);
+  font-size: var(--fs-pulse);
+  letter-spacing: -0.05em;
+  line-height: 1.2;
+}
+.receipt small {
+  font-size: var(--fs-metric);
+}
+.receipt p {
+  margin: 6px 0 10px;
+  font-size: var(--fs-body);
+}
+.receipt b {
+  color: var(--c-gauge);
+}
+.receipt__stub {
+  position: relative;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 5px;
+  padding: 18px;
+  border-left: 1px dashed var(--c-line-dash);
+  background: var(--c-surface);
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.receipt__stub::before,
+.receipt__stub::after {
+  content: '';
+  position: absolute;
+  left: -10px;
+  top: -10px;
+  width: 19px;
+  height: 19px;
+  border-radius: var(--r-pill);
+  background: var(--c-canvas);
+  border: 1px solid var(--c-line);
+}
+.receipt__stub::after {
+  top: auto;
+  bottom: -10px;
+}
+.receipt__stub strong {
+  font-size: var(--fs-metric);
+  color: var(--c-failure);
+}
+.receipt__stub code {
+  max-width: 100%;
+}
+.receipt__stub button {
+  margin-top: 6px;
+  padding: 9px 12px;
+  border-radius: var(--r-pill);
+  color: var(--c-failure);
+  background: color-mix(in srgb, currentColor 9%, transparent);
+}
+.receipt__stub button:hover {
+  text-decoration: underline;
+}
+@container wb (max-width:600px) {
+  .receipt {
+    grid-template-columns: 40% 60%;
+  }
+  .receipt__main strong {
+    font-size: var(--fs-display);
+  }
+  .receipt__stub {
+    grid-column: 1/-1;
+    border: 0;
+    border-top: 1px dashed var(--c-line-dash);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    padding: 12px 16px;
+  }
+  .receipt__stub::after {
+    inset: -10px -10px auto auto;
+  }
+  .receipt__stub strong {
+    font-size: var(--fs-title);
+  }
+  .receipt__stub button {
+    grid-column: 2;
+    grid-row: 1/4;
+    margin: 0;
+  }
+}
 .audit {
   --dur-drawer: 0.28s;
   --dur-heat: 0.29s;

@@ -1,6 +1,6 @@
 <!--
  * @Author: zlc
- * @Description: FLUX 颜色工作室路由页 —— 承载可复用的 FluxStudio 界面，首页与参数配置的主题区共用
+ * @Description: FLUX 颜色工作室路由页 —— 与参数配置的主题区共用 FluxStudio 界面
 -->
 <template>
   <FluxStudio />

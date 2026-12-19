@@ -7,34 +7,38 @@
     <div v-if="rate.total" class="success__body tnum">
       <div class="success__ring" @pointermove="move" @pointerleave="rest" @pointercancel="rest">
         <div ref="face" class="success__face" aria-hidden="true">
-          <span class="success__ticks"></span>
-          <svg viewBox="0 0 204 204" fill="none" stroke-width="11">
+          <svg
+            viewBox="0 0 204 204"
+            fill="none"
+            stroke-width="20"
+            :style="{ '--step': segmented ? 270 / rate.total + 'deg' : '360deg' }"
+          >
             <defs>
-              <linearGradient :id="id" x2="1" y2="1">
+              <linearGradient :id="id" x1="1" y1="1" x2="0" y2="0">
                 <stop stop-color="var(--c-mint)" />
                 <stop offset="1" stop-color="var(--c-ocean)" />
               </linearGradient>
             </defs>
-            <g transform="rotate(-90 102 102)">
+            <!-- 整圆按 400 等分，左下起顺时针取 300 份。 -->
+            <g transform="rotate(135 102 102)">
               <circle
                 v-for="item in items"
                 :key="item.key"
                 cx="102"
                 cy="102"
-                r="82"
-                pathLength="100"
-                :stroke="item.key === 'failed' ? 'var(--c-failure)' : 'url(#' + id + ')'"
-                :stroke-dasharray="(item.n / rate.total) * 100 + ' 100'"
-                :stroke-dashoffset="item.key === 'failed' ? -progress : 0"
-                :opacity="active && active !== item.key ? 0.28 : 1"
+                r="88"
+                pathLength="400"
+                :stroke="item.key === 'failed' ? 'var(--c-series-red)' : 'url(#' + id + ')'"
+                :stroke-dasharray="(item.n / rate.total) * 300 + ' 400'"
+                :stroke-dashoffset="item.key === 'failed' ? -progress * 3 : 0"
+                :opacity="active && active !== item.key ? 0.16 : 1"
               />
-              <circle cx="102" cy="102" r="87" stroke="var(--c-gauge)" stroke-width="1" />
               <path
-                v-if="failed && progress > 97"
-                d="M192 102h10"
+                v-if="!segmented && failed && progress > 97"
+                d="M169 102h7"
                 stroke="var(--c-failure)"
                 stroke-width="3"
-                :transform="'rotate(' + (progress - 100) * 1.8 + ' 102 102)'"
+                :transform="'rotate(' + (progress + 100) * 1.35 + ' 102 102)'"
               />
             </g>
           </svg>
@@ -52,14 +56,11 @@
           <span>{{
             selected
               ? selected.label + ' · ' + percent((selected.n / rate.total) * 100) + ui.unit
-              : ui.caption
+              : ui.count.replace('{total}', String(rate.total))
           }}</span>
         </div>
       </div>
       <div class="success__stats">
-        <div>
-          {{ ui.count }}<b>{{ rate.total }}</b>
-        </div>
         <button
           v-for="item in items"
           :key="item.key"
@@ -116,6 +117,8 @@ const { snapshot } = useWorkbench()
 const rate = computed(() => snapshot.value.operationSuccess)
 const progress = computed(() => rate.value.percent ?? 0)
 const failed = computed(() => rate.value.total - rate.value.ok)
+// 在最小表盘上，每段至少保留约 5px 的弧长。
+const segmented = computed(() => rate.value.total <= 72)
 const id = useId()
 const heading = useTemplateRef('heading')
 const items = computed(
@@ -158,7 +161,7 @@ watch(failed, (count, previous) => {
   if (count > previous && !motion?.matches) {
     face.value
       ?.querySelector('circle:nth-child(2)')
-      ?.animate?.([{ strokeWidth: 16 }, { strokeWidth: 11 }], 260)
+      ?.animate?.([{ strokeWidth: 26 }, { strokeWidth: 20 }], 260)
   }
 })
 const face = useTemplateRef('face')
@@ -179,7 +182,6 @@ function move(e: PointerEvent) {
     const y = (e.clientY - box.top) / box.height - 0.5
     face.value.style.transform =
       'perspective(460px) rotateX(' + -6 * y + 'deg) rotateY(' + 6 * x + 'deg)'
-    face.value.style.setProperty('--light', 50 + x * 80 + '% ' + (50 + y * 80) + '%')
   })
 }
 motion?.addEventListener('change', rest)
@@ -196,7 +198,7 @@ onScopeDispose(() => {
   --dur-fill: 320ms;
   --dur-state: 160ms;
   --ease: ease-out;
-  color: var(--c-gauge);
+  color: var(--c-ink);
 }
 .success__body,
 .success__center {
@@ -204,54 +206,45 @@ onScopeDispose(() => {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  flex: 1;
-  gap: 6px;
+  gap: 8px;
   font-size: var(--fs-caption);
+  color: var(--c-ink-2);
+}
+.success__body {
+  flex: 1;
 }
 .success__ring {
-  width: clamp(148px, 54%, 204px);
-  flex: none;
-  aspect-ratio: 1;
+  width: clamp(176px, 64%, 232px);
+  aspect-ratio: 1.17;
   position: relative;
   display: grid;
   place-items: center;
 }
-.success__face,
-.success__ticks,
-.success__face:after {
+.success__face {
   position: absolute;
   inset: 0;
-  border-radius: var(--r-pill);
-}
-.success__ticks {
-  background:
-    repeating-conic-gradient(var(--c-accent-deep) 0 2deg, transparent 2deg 90deg),
-    repeating-conic-gradient(currentColor 0 1deg, transparent 1deg 6deg);
-  mask: radial-gradient(closest-side, transparent 94%, black 95%);
-}
-.success__face {
+  pointer-events: none;
   transition: transform var(--dur-state) var(--ease);
 }
-.success__face:after {
-  content: '';
-  background: radial-gradient(
-    circle at var(--light, 30% 20%),
-    var(--c-accent-soft),
-    transparent 42%
-  );
-  opacity: 0.45;
-  mask: radial-gradient(closest-side, transparent 78%, black 81%, transparent 85%);
-}
+/* 270° 表盘，每格对应一次操作。密度过高时连续绘制，保留真实占比。 */
 .success svg {
   width: 100%;
-  mask: conic-gradient(black var(--sweep, 360deg), transparent 0);
-  filter: drop-shadow(0 2px 1px color-mix(in srgb, currentColor 26%, transparent));
+  mask:
+    conic-gradient(from 225deg, currentColor var(--sweep, 270deg), transparent 0),
+    repeating-conic-gradient(
+      from 225deg,
+      transparent,
+      currentColor 0.7deg,
+      currentColor calc(var(--step) - 0.7deg),
+      transparent var(--step)
+    );
+  mask-composite: intersect;
   animation: reveal var(--dur-fill) var(--ease);
 }
 @property --sweep {
   syntax: '<angle>';
   inherits: false;
-  initial-value: 360deg;
+  initial-value: 270deg;
 }
 @keyframes reveal {
   from {
@@ -264,55 +257,63 @@ onScopeDispose(() => {
     stroke-dashoffset var(--dur-fill),
     opacity var(--dur-state);
 }
+.success__center {
+  padding-top: 16%;
+}
 .success__center strong {
-  font-size: var(--fs-metric);
-  font-weight: 500;
+  color: var(--c-ink);
+  font-size: var(--fs-display);
+  font-weight: 650;
+  letter-spacing: -0.05em;
   line-height: 1;
 }
 .success__center small {
   font-size: var(--fs-title);
+  margin-left: 3px;
 }
 .success__stats {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  display: flex;
   width: 100%;
-  text-align: center;
+  gap: 10px;
 }
-.success__stats > * {
+.success__stats button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
   min-height: 44px;
-  padding: 6px;
-  color: inherit;
-  font: inherit;
-  background: none;
-  border: 0;
+  padding: 0 12px;
   border-radius: var(--r-control);
+  background: color-mix(in srgb, currentColor 7%, transparent);
+  color: var(--c-gauge);
 }
-.success__stats div {
-  color: var(--c-total);
+.success__stats button::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  background: currentColor;
+  border-radius: var(--r-pill);
 }
 .success__stats b {
-  display: block;
+  margin-left: auto;
   font-size: var(--fs-title);
 }
-.success__stats button:enabled {
-  cursor: pointer;
-}
 .success__stats button:is(:enabled:hover, :focus-visible, [aria-pressed='true']) {
-  background: color-mix(in srgb, currentColor 9%, transparent);
+  background: color-mix(in srgb, currentColor 14%, transparent);
 }
 .success__stats [aria-pressed='true'] {
   outline: 1px solid;
 }
-.success .success__failure {
+.success .success__failure,
+.success__failure strong {
   color: var(--c-failure);
 }
 .success__logs {
-  color: var(--c-ink-3);
+  color: inherit;
   padding: 4px;
   text-decoration: none;
 }
 .success__logs:is(:hover, :focus-visible) {
   text-decoration: underline;
-  color: var(--c-gauge);
 }
 </style>

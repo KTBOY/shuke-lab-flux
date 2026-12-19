@@ -23,7 +23,35 @@
         {{ ORG_UI.goToDepartment }}
       </RouterLink>
     </div>
+    <div class="users__filters">
+      <button
+        v-for="(label, i) in USER_MANAGEMENT_UI.views"
+        :key="label"
+        :aria-pressed="mode === i"
+        @click="mode = i"
+      >
+        {{ label }}
+      </button>
+      <template v-if="mode !== 2">
+        <input
+          v-model="query"
+          type="search"
+          :aria-label="USER_MANAGEMENT_UI.searchLabel"
+          :placeholder="USER_MANAGEMENT_UI.searchPlaceholder"
+        />
+        <button @click="openCreate">＋ {{ USER_MANAGEMENT_UI.addUser }}</button>
+      </template>
+    </div>
+    <TeamStudio
+      v-if="mode !== 2"
+      :rows="filteredRows"
+      :matrix="mode === 1"
+      @edit="openEdit"
+      @toggle="changeStatus"
+      @save="saveRoles"
+    />
     <UserTable
+      v-else
       :rows="pagedRows"
       :total="pagination.total"
       :query="query"
@@ -62,6 +90,7 @@ import { useRoute, useRouter } from 'vue-router'
 import AppSelect from '@/components/ui/AppSelect.vue'
 import UserEditDialog from '@/components/users/UserEditDialog.vue'
 import UserTable from '@/components/users/UserTable.vue'
+import TeamStudio from '@/components/users/TeamStudio.vue'
 import WorkbenchShell from '@/components/workbench/WorkbenchShell.vue'
 import { useUserManagement } from '@/composables/useUserManagement'
 import { useAuth } from '@/composables/useAuth'
@@ -74,6 +103,7 @@ import { ROUTE_NAME } from '@/router'
 defineOptions({ name: 'UserManagement-View' })
 
 const route = useRoute()
+const mode = ref(0)
 const router = useRouter()
 const department = computed({
   get: () => ORGANIZATION.find((item) => item.id === route.query.department)?.id ?? '',
@@ -106,6 +136,7 @@ const {
   pageSize,
   pagination,
   pagedRows,
+  filteredRows,
   setQuery,
   clearSearch,
   toggleSort,
@@ -160,6 +191,14 @@ function onSave(values: UserFormValues): void {
 function changeStatus(id: string): void {
   updateAccount(id, toggleStatus)
 }
+function saveRoles(id: string, roleIds: string[]) {
+  const user = userById(id)
+  if (user) {
+    feedback.value = ''
+    const errors = saveUser({ ...user, roleIds }, id)
+    feedback.value = errors.save ?? errors.roleIds ?? ''
+  }
+}
 
 function removeUser(id: string): void {
   updateAccount(id, deleteUser)
@@ -182,7 +221,11 @@ function updateAccount(id: string, mutate: (id: string) => boolean): void {
   flex-wrap: wrap;
   gap: 12px;
 }
-.users__filters :is(.app-select, button) {
+.users__filters button[aria-pressed='true'] {
+  background: var(--c-accent);
+  color: var(--c-dark);
+}
+.users__filters :is(.app-select, button, input) {
   margin-inline-start: 4px;
   padding: 7px 10px;
   border: 1px solid var(--c-line);

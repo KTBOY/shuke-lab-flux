@@ -4,7 +4,7 @@
 
 **FLUX is a WebGL fluid color lab that themes a complete, hand-rolled Vue 3 admin console — with a permission star map, ⌘K permission Q&A, dark mode, and CRUD.**
 
-**为你的 Vue 仪表盘试一套配色。用流体胶囊选色或输入品牌 HEX，在首页预览浅色和深色效果，再复制主题 CSS。**
+**为你的 Vue 仪表盘试一套配色。用流体胶囊选色或输入品牌 HEX，在颜色实验室预览浅色和深色效果，再复制主题 CSS。**
 
 [![GitHub stars](https://img.shields.io/github/stars/KTBOY/shuke-lab-flux?style=flat-square)](https://github.com/KTBOY/shuke-lab-flux/stargazers)
 [![GitHub forks](https://img.shields.io/github/forks/KTBOY/shuke-lab-flux?style=flat-square)](https://github.com/KTBOY/shuke-lab-flux/forks)
@@ -19,16 +19,16 @@
 
 ## 功能全景 / Features
 
-首页可免登录检查文字对比度，并通过「在 Vue 项目里使用」查看接入示例。进入演示工作台后，可从侧栏打开权限目录、部门图、登录日志和操作日志、字典与参数配置。各模块和动效的验收标准见 [实现计划](docs/superpowers/plans/2026-12-11-flux-theme-and-admin-motion.md)。
+首页默认进入工作台，未登录时先显示演示登录页。工作台侧栏可打开权限目录、部门图、登录日志和操作日志、字典与参数配置。颜色实验室可免登录检查文字对比度，并通过「在 Vue 项目里使用」查看接入示例。各模块和动效的验收标准见 [实现计划](docs/superpowers/plans/2026-12-11-flux-theme-and-admin-motion.md)。
 
 管理区页面会先经过**演示模式登录**(可选演示身份后输入任意非空密码,也可一键体验;它用于展示登录与守卫流程,不是生产级鉴权)。点击下面的在线体验链接,登录后会按原目标页回跳。
 
 | 功能                                                         | 一句话卖点                                                                                      | 在线体验                                                                 |
 | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| **FLUX 流体颜色实验室 / Fluid Color Lab**                    | 6 套主题在 WebGL 玻璃胶囊里持续流动,悬停与搅动都会改变烟雾速度。                                | [打开实验室](https://ktboy.github.io/shuke-lab-flux/#/)                  |
+| **FLUX 流体颜色实验室 / Fluid Color Lab**                    | 6 套主题在 WebGL 玻璃胶囊里持续流动,悬停与搅动都会改变烟雾速度。                                | [打开实验室](https://ktboy.github.io/shuke-lab-flux/#/color-lab)         |
 | **仪表盘动效 / Animated Dashboard**                          | 卡片以弹簧曲线错峰弹射归位,KPI 数字滚动抵达目标值,不是静态截图式后台。                          | [打开仪表盘](https://ktboy.github.io/shuke-lab-flux/#/dashboard)         |
 | **权限星图 / Permission Star Map**                           | 把用户、角色、菜单画成带刻度的星图:点角色看分支生长,点用户看光点沿权限链追溯。                  | [打开权限星图](https://ktboy.github.io/shuke-lab-flux/#/permissions)     |
-| **配色一键换肤与导出 / One-click Theme & Export**            | 在实验室点「应用到仪表盘」,仪表盘强调色与图表立即跟随 FLUX 配色并持久保存,还能导出 CSS / JSON。 | [从实验室开始](https://ktboy.github.io/shuke-lab-flux/#/)                |
+| **配色一键换肤与导出 / One-click Theme & Export**            | 在实验室点「应用到仪表盘」,仪表盘强调色与图表立即跟随 FLUX 配色并持久保存,还能导出 CSS / JSON。 | [从实验室开始](https://ktboy.github.io/shuke-lab-flux/#/color-lab)       |
 | **深色模式 / Dark Mode**                                     | 中性设计令牌整套切换为暖灰暗色阶梯,与实验室应用主题互不冲突,选择会保留。                        | [进入仪表盘切换](https://ktboy.github.io/shuke-lab-flux/#/dashboard)     |
 | **⌘K 命令面板与权限问答 / Command Palette & Permission Q&A** | 不只搜页面和动作,还能问「谁能导出数据?」,直接返回用户 → 角色 → 菜单链路。                       | [打开后按 ⌘K](https://ktboy.github.io/shuke-lab-flux/#/permissions)      |
 | **用户管理 CRUD / User Management**                          | 13 位演示用户支持搜索、排序、分页、新增、编辑、启停、删除确认与空状态。                         | [打开用户管理](https://ktboy.github.io/shuke-lab-flux/#/users)           |
@@ -55,14 +55,15 @@
 
 ## 站点构成
 
-| 页面                  | 访问地址                                                                           | 形态                                                  |
-| --------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| FLUX 颜色实验室(首页) | [`/#/`](https://ktboy.github.io/shuke-lab-flux/)                                   | Vue 版,六张胶囊各一块 WebGL 画布,融进仪表盘设计语言   |
-| 仪表盘工作台          | [`/#/dashboard`](https://ktboy.github.io/shuke-lab-flux/#/dashboard)               | Vue 3 + TS + Vite 构建产物                            |
-| FLUX 旧版             | [`/#/color-lab/legacy`](https://ktboy.github.io/shuke-lab-flux/#/color-lab/legacy) | iframe 承载下面那个独立单文件,材质与交互与 Vue 版等价 |
-| FLUX 裸页             | [`/flux/index.html`](https://ktboy.github.io/shuke-lab-flux/flux/index.html)       | 零依赖单文件,可脱离构建直接打开                       |
+| 页面            | 访问地址                                                                                 | 形态                                                  |
+| --------------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| 工作台（首页）  | [`/#/dashboard/workbench`](https://ktboy.github.io/shuke-lab-flux/#/dashboard/workbench) | 站点根地址和 `/#/` 均跳转到这里                       |
+| FLUX 颜色实验室 | [`/#/color-lab`](https://ktboy.github.io/shuke-lab-flux/#/color-lab)                     | Vue 版,六张胶囊各一块 WebGL 画布,融进仪表盘设计语言   |
+| 内容仪表盘      | [`/#/dashboard`](https://ktboy.github.io/shuke-lab-flux/#/dashboard)                     | Vue 3 + TS + Vite 构建产物                            |
+| FLUX 旧版       | [`/#/color-lab/legacy`](https://ktboy.github.io/shuke-lab-flux/#/color-lab/legacy)       | iframe 承载下面那个独立单文件,材质与交互与 Vue 版等价 |
+| FLUX 裸页       | [`/flux/index.html`](https://ktboy.github.io/shuke-lab-flux/flux/index.html)             | 零依赖单文件,可脱离构建直接打开                       |
 
-源码位置:Vue 版在 `src/views/FluxStudioView.vue` + `src/components/flux/`;旧版那个单文件在 `public/flux/index.html`(Vite 原样拷贝到产物根目录,不参与构建);仪表盘在 `src/views/DashboardView.vue` + `src/components/dashboard/`。三页共用 `src/layouts/AppShell.vue` 这层外壳。
+工作台入口为 `src/views/WorkbenchView.vue`，内容仪表盘为 `src/views/DashboardView.vue`。颜色实验室的 Vue 版位于 `src/views/FluxStudioView.vue` 和 `src/components/flux/`，旧版单文件位于 `public/flux/index.html`，由 Vite 原样拷贝到产物目录。
 
 ## 效果演示
 
@@ -224,7 +225,7 @@ Vue 版分层:
 
 配套做法:
 
-- 首页就是颜色实验室,所以它与外壳、Vue/Router 一起进入口 chunk,落地不多一次网络往返;仪表盘与旧版页各自懒加载,不进首页才下载。
+- 工作台、内容仪表盘和旧版页按路由懒加载。颜色实验室与外壳、Vue/Router 一起打包，进入实验室时才挂载 WebGL 画布。
 - **六块 WebGL 画布是这一页真正的成本所在**,不在 JS 体积而在 GPU:每块画布跑两层 5 阶 FBM,`devicePixelRatio` 封顶 2;被筛掉的卡片停掉绘制、暂停按钮直接退订时钟、页面切到后台时钟停摆。
 - 5 张 1 KB 上下的头像/设备图被 Vite 内联为 data URL,不额外发请求;30 KB 的人像图单独成文件并走内容哈希缓存。
 - Inter 以可变字体子集分发,只下载实际用到的字重与字符区间。

@@ -709,7 +709,7 @@ export interface NotFoundUi {
   title: string
   /** 辅助说明：地址可能写错，或页面已被挪走 */
   desc: string
-  /** 回颜色实验室（首页）的入口文案 */
+  /** 回颜色实验室的入口文案 */
   toColorLab: string
   /** 去仪表盘的入口文案 */
   toDashboard: string

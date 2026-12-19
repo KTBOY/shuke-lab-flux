@@ -1,7 +1,7 @@
 <!--
  * @Author: zlc
  * @Description: FLUX 颜色工作室 UI —— 头部说明与操作、左侧主题筛选与计数器、预览面板与六张 WebGL 胶囊；
- *               首页与参数配置的主题区共用同一份界面，embedded 使用紧凑工具栏，标题由设置页提供
+ *               颜色实验室与参数配置的主题区共用同一份界面，embedded 使用紧凑工具栏，标题由设置页提供
 -->
 <template>
   <div class="studio" :class="{ 'studio--embedded': embedded }">

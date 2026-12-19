@@ -48,10 +48,10 @@ const FREEZE_SOURCE = `(() => {
 
 /* 旧版单文件页 public/flux/index.html 不入基线：它无条件跑 rAF 且初相位随机，冻结文件又不能改 */
 const SHOTS = [
-  { name: 'flux-home', hash: '#/', auth: false },
+  { name: 'color-lab', hash: '#/color-lab', auth: false },
   {
-    name: 'flux-home-narrow',
-    hash: '#/',
+    name: 'color-lab-narrow',
+    hash: '#/color-lab',
     auth: false,
     viewport: { width: 390, height: 844 },
   },
@@ -63,7 +63,7 @@ const SHOTS = [
     auth: true,
     viewport: { width: 900, height: 1200 },
   },
-  { name: 'workbench', hash: '#/dashboard/workbench', auth: true },
+  { name: 'workbench', hash: '#/', auth: true },
   { name: 'workbench-dark', hash: '#/dashboard/workbench', auth: true, mode: 'dark' },
   {
     name: 'workbench-narrow',
@@ -87,6 +87,8 @@ const READY_EXPRESSION = `(async () => {
   if (document.readyState !== 'complete') return false
   const app = document.querySelector('#app')
   if (!app || app.childElementCount === 0) return false
+  // 工作台入场时的位移会临时撑高整页，等卡片归位后再取截图尺寸。
+  if (app.querySelector('.wb-page__grid:not(.is-entered)')) return false
   await document.fonts.ready
   return document.visibilityState === 'visible' && document.fonts.status === 'loaded'
 })()`

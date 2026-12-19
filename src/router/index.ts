@@ -32,14 +32,12 @@ const routes: RouteRecordRaw[] = [
     children: [
       {
         path: '',
-        name: ROUTE_NAME.colorLab,
-        // 首页即实验室：静态引入留在入口 chunk，避免落地多一次网络往返才出画面
-        component: FluxStudioView,
+        redirect: { name: ROUTE_NAME.workbench },
       },
       {
-        // 实验室升为首页前的地址，站点已公开且被 README 链接过，留一条跳转避免死链
         path: 'color-lab',
-        redirect: { name: ROUTE_NAME.colorLab },
+        name: ROUTE_NAME.colorLab,
+        component: FluxStudioView,
       },
       {
         path: 'dashboard',

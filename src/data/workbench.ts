@@ -411,8 +411,7 @@ export const WORKBENCH_UI = {
   operationSuccess: {
     title: '操作成功率',
     caliber: '近 24 小时',
-    caption: '成功率',
-    count: '操作总数',
+    count: '共 {total} 次操作',
     ok: '成功',
     failed: '失败',
     unit: '%',
