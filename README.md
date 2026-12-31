@@ -1,301 +1,128 @@
-# FLUX — shuke Lab
+<h1 align="center">FLUX</h1>
 
-让固定容器里的颜色材质"活"起来 🎨
+<p align="center">
+  <strong>搅动一枚流体胶囊，给 Vue 工作台换一套配色。</strong><br />
+  A WebGL color lab and an interactive Vue 3 dashboard by shuke Lab.
+</p>
 
-**FLUX is a WebGL fluid color lab that themes a complete, hand-rolled Vue 3 admin console — with a permission star map, ⌘K permission Q&A, dark mode, and CRUD.**
+<p align="center">
+  <a href="https://ktboy.github.io/shuke-lab-flux/#/color-lab" target="_blank" rel="noopener noreferrer"><strong>免登录试色</strong></a>
+  ·
+  <a href="https://ktboy.github.io/shuke-lab-flux/#/dashboard/workbench" target="_blank" rel="noopener noreferrer">工作台</a>
+  ·
+  <a href="https://ktboy.github.io/shuke-lab-flux/#/permissions" target="_blank" rel="noopener noreferrer">权限星图</a>
+  ·
+  <a href="#快速开始">快速开始</a>
+</p>
 
-**为你的 Vue 仪表盘试一套配色。用流体胶囊选色或输入品牌 HEX，在颜色实验室预览浅色和深色效果，再复制主题 CSS。**
+[![FLUX 实机演示，从流体选色到工作台趋势变化，再到权限星图展开](assets/flux-tour.webp)](https://ktboy.github.io/shuke-lab-flux/#/color-lab)
 
-[![GitHub stars](https://img.shields.io/github/stars/KTBOY/shuke-lab-flux?style=flat-square)](https://github.com/KTBOY/shuke-lab-flux/stargazers)
-[![GitHub forks](https://img.shields.io/github/forks/KTBOY/shuke-lab-flux?style=flat-square)](https://github.com/KTBOY/shuke-lab-flux/forks)
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-ktboy.github.io%2Fshuke--lab--flux-2ea44f?style=flat-square)](https://ktboy.github.io/shuke-lab-flux/)
-[![Vue 3](https://img.shields.io/badge/Vue-3-42b883?style=flat-square&logo=vue.js&logoColor=white)](https://vuejs.org/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-6-3178c6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Vite](https://img.shields.io/badge/Vite-8-646cff?style=flat-square&logo=vite&logoColor=white)](https://vite.dev/)
+跟着「极光」的蓝色，从流体胶囊看到工作台的选中菜单，再看它点亮星图上的授权路径。
 
-**在线预览:<https://ktboy.github.io/shuke-lab-flux/>**
+## 01　颜色实验室
 
-**Crestio 仪表盘**支持查看登录趋势、在线人数、接口调用量和操作成功率。你可以从仪表盘进入日志查看明细，也可以在颜色实验室调整主题，预览浅色和深色效果。
+在六枚胶囊中找到 **AURORA**，移动指针搅动蓝紫色的云雾。点击胶囊上方的主题名，在浅色与深色预览之间切换，检查正文和按钮的对比度。
 
-## 功能全景 / Features
+[![移动指针搅动极光胶囊，切换深浅色预览并应用预设主题](assets/flux-color-lab.webp)](https://ktboy.github.io/shuke-lab-flux/#/color-lab)
 
-首页默认进入工作台，未登录时先显示演示登录页。工作台侧栏可打开权限目录、部门图、登录日志和操作日志、字典与参数配置。颜色实验室可免登录检查文字对比度，并通过「在 Vue 项目里使用」查看接入示例。各模块和动效的验收标准见 [实现计划](docs/superpowers/plans/2026-12-11-flux-theme-and-admin-motion.md)。
+- **带到工作台**　选中预设后点「应用到仪表盘」，再点「查看完整工作台」。浏览器会记住这套主题。
+- **带到自己的项目**　输入品牌 HEX，预览后点「复制主题 CSS」。六套预设还可以导出 CSS 或 JSON。
 
-管理区页面会先经过**演示模式登录**(可选演示身份后输入任意非空密码,也可一键体验;它用于展示登录与守卫流程,不是生产级鉴权)。点击下面的在线体验链接,登录后会按原目标页回跳。
+[打开颜色实验室 →](https://ktboy.github.io/shuke-lab-flux/#/color-lab)
 
-| 功能                                                         | 一句话卖点                                                                                      | 在线体验                                                                 |
-| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| **FLUX 流体颜色实验室 / Fluid Color Lab**                    | 6 套主题在 WebGL 玻璃胶囊里持续流动,悬停与搅动都会改变烟雾速度。                                | [打开实验室](https://ktboy.github.io/shuke-lab-flux/#/color-lab)         |
-| **仪表盘动效 / Animated Dashboard**                          | 卡片以弹簧曲线错峰弹射归位,KPI 数字滚动抵达目标值,不是静态截图式后台。                          | [打开仪表盘](https://ktboy.github.io/shuke-lab-flux/#/dashboard)         |
-| **权限星图 / Permission Star Map**                           | 把用户、角色、菜单画成带刻度的星图:点角色看分支生长,点用户看光点沿权限链追溯。                  | [打开权限星图](https://ktboy.github.io/shuke-lab-flux/#/permissions)     |
-| **配色一键换肤与导出 / One-click Theme & Export**            | 在实验室点「应用到仪表盘」,仪表盘强调色与图表立即跟随 FLUX 配色并持久保存,还能导出 CSS / JSON。 | [从实验室开始](https://ktboy.github.io/shuke-lab-flux/#/color-lab)       |
-| **深色模式 / Dark Mode**                                     | 中性设计令牌整套切换为暖灰暗色阶梯,与实验室应用主题互不冲突,选择会保留。                        | [进入仪表盘切换](https://ktboy.github.io/shuke-lab-flux/#/dashboard)     |
-| **⌘K 命令面板与权限问答 / Command Palette & Permission Q&A** | 不只搜页面和动作,还能问「谁能导出数据?」,直接返回用户 → 角色 → 菜单链路。                       | [打开后按 ⌘K](https://ktboy.github.io/shuke-lab-flux/#/permissions)      |
-| **用户管理 CRUD / User Management**                          | 13 位演示用户支持搜索、排序、分页、新增、编辑、启停、删除确认与空状态。                         | [打开用户管理](https://ktboy.github.io/shuke-lab-flux/#/users)           |
-| **演示登录与路由守卫 / Demo Auth & Route Guard**             | 登录按钮会收成圆并画出对勾;未登录访问管理区会被送到登录页,登录后回到原目标。                    | [打开登录页](https://ktboy.github.io/shuke-lab-flux/#/login)             |
-| **404 页面 / Not Found**                                     | 错误路径不再白屏,页面保留一颗 FLUX 胶囊,并提供回实验室与去仪表盘两个入口。                      | [试一个不存在的路径](https://ktboy.github.io/shuke-lab-flux/#/lost-page) |
+## 02　登录与工作台
 
-### 界面速览
+**把登录趋势从 24 小时切到 7 天。** 点「一键体验」，等登录按钮收成对勾、卡片依次入场。在「登录脉搏」里切换时间范围，观察总数和曲线一起变化，沿曲线移动指针查看每天的读数。
 
-**权限星图:让 RBAC 关系自己长出来**
+[![一键体验登录动效，工作台卡片弹入，切换到七天查看登录趋势](assets/flux-workbench.webp)](https://ktboy.github.io/shuke-lab-flux/#/dashboard/workbench)
 
-![权限星图](assets/shot-permission-star-map.png)
+工作台使用演示数据。首次打开管理页面会先进入演示登录，完成后返回目标页。要换一个身份，可以选择演示用户，输入任意非空密码并按提示填写验证码。请勿输入真实密码。
 
-**⌘K 权限问答:答案带着完整授权链一起回来**
+[体验工作台 →](https://ktboy.github.io/shuke-lab-flux/#/dashboard/workbench)　[查看登录日志 →](https://ktboy.github.io/shuke-lab-flux/#/login-logs)
 
-![⌘K 权限问答](assets/shot-command-palette-qa.png)
+## 03　权限星图
 
-**用户管理:标准表格能力一项不少**
+**陈嘉禾为什么能导出数据？** 点开「用户」分支，选择陈嘉禾。他同时拥有「运营」和「编辑」两个角色。切换右侧的角色选择器，沿着光点追踪菜单，只有「运营」这条路径通向「数据导出」。
 
-![用户管理](assets/shot-user-management.png)
+[![展开用户分支，选择陈嘉禾，在运营和编辑之间切换并追溯各自的菜单权限](assets/flux-permissions.webp)](https://ktboy.github.io/shuke-lab-flux/#/permissions)
 
-**深色模式:整套仪表盘切入暖灰暗色**
+也可以反过来查。在星图页按 **Ctrl + K** 或 **⌘ K**，输入「谁能导出数据？」。命令面板会根据本地权限数据列出用户、角色和菜单之间的关系。
 
-![深色模式仪表盘](assets/shot-dashboard-dark.png)
+[探索权限星图 →](https://ktboy.github.io/shuke-lab-flux/#/permissions)　[直接查看陈嘉禾的授权路径 →](https://ktboy.github.io/shuke-lab-flux/#/permissions?kind=user&id=chen-jiahe)
 
-## 站点构成
+## 继续探索
 
-| 页面            | 访问地址                                                                                 | 形态                                                  |
-| --------------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| 工作台（首页）  | [`/#/dashboard/workbench`](https://ktboy.github.io/shuke-lab-flux/#/dashboard/workbench) | 站点根地址和 `/#/` 均跳转到这里                       |
-| FLUX 颜色实验室 | [`/#/color-lab`](https://ktboy.github.io/shuke-lab-flux/#/color-lab)                     | Vue 版,六张胶囊各一块 WebGL 画布,融进仪表盘设计语言   |
-| 内容仪表盘      | [`/#/dashboard`](https://ktboy.github.io/shuke-lab-flux/#/dashboard)                     | Vue 3 + TS + Vite 构建产物                            |
-| FLUX 旧版       | [`/#/color-lab/legacy`](https://ktboy.github.io/shuke-lab-flux/#/color-lab/legacy)       | iframe 承载下面那个独立单文件,材质与交互与 Vue 版等价 |
-| FLUX 裸页       | [`/flux/index.html`](https://ktboy.github.io/shuke-lab-flux/flux/index.html)             | 零依赖单文件,可脱离构建直接打开                       |
-
-工作台入口为 `src/views/WorkbenchView.vue`，内容仪表盘为 `src/views/DashboardView.vue`。颜色实验室的 Vue 版位于 `src/views/FluxStudioView.vue` 和 `src/components/flux/`，旧版单文件位于 `public/flux/index.html`，由 Vite 原样拷贝到产物目录。
-
-## 效果演示
-
-烟雾在 iOS 风格玻璃胶囊里持续流动:
-
-![录屏演示](assets/录屏_20260731_221830.gif)
-
-页面全览(左侧筛选栏 + 六种配色主题):
-
-![页面截图](assets/preview.png)
-
-小程序直接预览
-
-![1785745483818](image/README/1785745483818.png)
+- [内容仪表盘](https://ktboy.github.io/shuke-lab-flux/#/dashboard)　查看折纸柱状图，启动工时计时器，按月浏览日程。
+- [用户管理](https://ktboy.github.io/shuke-lab-flux/#/users)　搜索成员、编辑资料、分配角色，查看账户状态。
+- [部门管理](https://ktboy.github.io/shuke-lab-flux/#/departments) · [菜单管理](https://ktboy.github.io/shuke-lab-flux/#/menus) · [操作日志](https://ktboy.github.io/shuke-lab-flux/#/operation-logs)　浏览组织结构、菜单层级和操作记录。
 
 ## 快速开始
 
+使用 **Node.js 22.12.0 或更高版本** 和 npm。项目使用本地演示数据，无需配置后端服务。
+
 ```bash
-# 要求 Node >= 22.12(见 package.json 的 engines 与 .nvmrc)
+git clone https://github.com/KTBOY/shuke-lab-flux.git
+cd shuke-lab-flux
 npm ci
-npm run dev        # http://localhost:5173
+npm run dev
 ```
 
-只想看颜色生成器,不必装任何东西——用浏览器直接打开 `public/flux/index.html` 即可。
+启动后打开[本地工作台](http://localhost:5173/#/dashboard/workbench)，或直达[免登录颜色实验室](http://localhost:5173/#/color-lab)。如果端口已被占用，请使用终端显示的地址。
 
-## 可用脚本
+只想研究流体效果？下载 [原版单文件](public/flux/index.html)，直接用浏览器打开，或访问[在线单文件版](https://ktboy.github.io/shuke-lab-flux/flux/index.html)。
 
-| 命令                      | 作用                                                          |
-| ------------------------- | ------------------------------------------------------------- |
-| `npm run dev`             | 启动开发服务器                                                |
-| `npm run build`           | 类型检查 + 生产构建                                           |
-| `npm run build-only`      | 仅构建,跳过类型检查                                           |
-| `npm run preview`         | 预览构建产物                                                  |
-| `npm run type-check`      | `vue-tsc` 类型检查                                            |
-| `npm run lint`            | ESLint 检查并自动修复                                         |
-| `npm run lint:check`      | ESLint 只检查不改写(CI 用这条)                                |
-| `npm run format`          | Prettier 格式化全仓库(`.prettierignore` 会跳过冻结文件与产物) |
-| `npm run format:check`    | Prettier 只检查不改写(CI 用这条)                              |
-| `npm run test:unit`       | Vitest 跑 `src/**/__tests__`                                  |
-| `npm run test:watch`      | Vitest 监听模式                                               |
-| `npm run coverage`        | 跑测试并输出覆盖率(低于门槛即失败)                            |
-| `npm run assets:optimize` | 把 `src/assets/img/*.png` 原图压成 2x 展示尺寸的 WebP         |
-| `npm run screenshot`      | 用本机 Edge 无头模式出图,用于与参考稿逐块比对                 |
+## 开发参考
 
-## FLUX 颜色生成器
+**Vue 3 · TypeScript · Vite · Pinia · WebGL · sk-chart-duo**
 
-### 功能
+界面用原生 CSS 和 SVG 构建。六枚胶囊共用一个动画时钟，每枚都有独立的 WebGL 画布。筛选时，隐藏的画布暂停绘制，重新显示时从上次停下的位置继续流动。
 
-- **6 种配色主题**:ORIGINAL 原始版本 / AURORA 极光 / KLEIN 克莱因 / ULTRAVIOLET 超紫 / CHROME 铬 / SUNSET 落日
-- **iOS 风格玻璃胶囊**:完全药丸形 + 顶部镜面高光带 + 内圈光与体积阴影
-- **左侧筛选**:点击主题按钮可单独查看某一张卡片,计数器同步更新
-- **悬停交互**:鼠标移入卡片,流速平滑微加速、卡片上浮
-- **搅动交互**:鼠标在胶囊内移动,烟雾流速随移动速度加快(最高约 4 倍),停下后约 1 秒平滑回落
+<details>
+<summary><strong>配色如何从胶囊进入工作台</strong></summary>
 
-### 实现原理
+1. [主题数据](src/data/fluxThemes.ts)定义每套预设的三个主色。[片元着色器](src/webgl/fluxShader.ts)通过多层噪声扭曲坐标，在三种颜色之间插值。
+2. [流体渲染](src/composables/useFluidField.ts)把指针速度转换为流速变化。系统开启「减少动态效果」时显示静态帧，WebGL 不可用时回退到渐变背景。
+3. [主题映射](src/data/themeBridge.ts)把预设颜色转换成界面使用的 CSS 变量。[主题状态](src/composables/useDashboardTheme.ts)应用变量并保存主题 ID。部分图表保留固定配色。
+4. 自定义 HEX 用于[即时预览与复制 CSS](src/components/flux/FluxThemePreview.vue)。要修改内置预设，请编辑 `src/data/fluxThemes.ts`，保留冻结的 `public/flux/index.html` 原样。
 
-每张卡片内嵌一个独立的 WebGL 画布,核心是片元着色器:
+</details>
 
-1. **域扭曲 FBM 噪声(Domain-Warped FBM)** — 两层 5 阶分形噪声互相推挤,产生水彩云雾般的自然纹理;
-2. **三色混合** — 每个主题由 3 个主色 uniform 传入,按噪声值平滑插值;
-3. **白色蒙版** — 卡片左侧约四成渐隐留白给文字,顶部叠加淡淡白雾;
-4. **逐帧累积时间** — JS 侧 `flowTime += dt * speed`,悬停变速时画面完全连续,不会跳变;
-5. **随机初相位** — 每张卡片的噪声种子与起始时间不同,花纹永不重复。
+<details>
+<summary><strong>源码导航</strong></summary>
 
-### 自定义
+| 关注点         | 入口                                                                                                                                                  |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 颜色实验室     | [工作室](src/components/flux/FluxStudio.vue) · [流体胶囊](src/components/flux/FluxCapsule.vue)                                                        |
+| 登录与页面跳转 | [登录页](src/views/LoginView.vue) · [演示身份](src/composables/useAuth.ts) · [路由](src/router/index.ts)                                              |
+| 工作台         | [页面编排](src/views/WorkbenchView.vue) · [卡片组件](src/components/workbench/) · [指标计算](src/data/workbenchStats.ts)                              |
+| 内容仪表盘     | [页面布局](src/views/DashboardView.vue) · [示例数据](src/data/dashboard.ts)                                                                           |
+| 权限追溯       | [星图交互](src/components/permissions/PermissionStarMap.vue) · [角色与菜单关系](src/data/permissions.ts) · [本地问答规则](src/data/commandPalette.ts) |
+| 界面样式       | [设计变量](src/styles/tokens.css) · [基础样式](src/styles/base.css)                                                                                   |
 
-打开 `public/flux/index.html`,在 `CARDS` 数组中即可增删主题:
+</details>
 
-```js
-{ id: 'sunset', en: 'SUNSET', cn: '落日', paid: '#e0a030',
-  colors: [[1.00,0.72,0.18],[1.00,0.34,0.28],[0.62,0.14,0.44]] }  // RGB 0~1,三个主色
-```
+<details>
+<summary><strong>检查、构建与静态部署</strong></summary>
 
-流速在 `tick(dt)` 中调整:
+| 命令                                          | 用途                                                                     |
+| --------------------------------------------- | ------------------------------------------------------------------------ |
+| `npm run lint:check` · `npm run format:check` | 检查代码规范与格式                                                       |
+| `npm run type-check`                          | 检查 Vue 与 TypeScript 类型                                              |
+| `npm run test:unit` · `npm run coverage`      | 运行单元测试或检查覆盖率                                                 |
+| `npm run build`                               | 检查类型、生成 `dist/` 并验证[包体预算](scripts/check-bundle-budget.mjs) |
+| `npm run preview`                             | 在本地预览构建结果                                                       |
+| `npm run baseline`                            | 构建后使用本机 Edge 生成可重复对照的静态截图                             |
 
-```js
-flowTime += dt * (0.22 + eased * 0.28) // 0.22 静止流速,悬停加速至 0.50
-```
+项目使用哈希路由和相对资源路径。部署时发布 `dist/` 目录即可，子路径无需额外配置页面重写。仓库通过 [GitHub Actions](.github/workflows/deploy-pages.yml) 发布到 [GitHub Pages](https://ktboy.github.io/shuke-lab-flux/)。
 
-## 两版实现
+完整命令见 [package.json](package.json)。演示登录只用于呈现前端流程，实际业务需要由服务端完成身份认证和权限校验。
 
-同一套材质在仓库里有两份实现,各有职责:
+</details>
 
-- **旧版** `public/flux/index.html`:零依赖单文件,不参与构建、可脱离一切工具双击打开。这是本仓库的立身之本,**保持字节不变**,CI 里有一条 `cmp` 专门守着。
-- **Vue 版** `src/views/FluxStudioView.vue`:站点默认入口,融进仪表盘的设计语言与导航外壳,材质与交互逐条对齐旧版。
+## 参与 FLUX
 
-Vue 版分层:
+欢迎在 [Issues](https://github.com/KTBOY/shuke-lab-flux/issues) 分享你想尝试的配色或交互。提交改动前，请阅读[贡献指南](CONTRIBUTING.md)和[工程约定](AGENTS.md)。
 
-| 文件                                  | 职责                                     |
-| ------------------------------------- | ---------------------------------------- |
-| `src/data/fluxThemes.ts`              | 六套主题的三色组与展示字段               |
-| `src/webgl/fluxShader.ts`             | GLSL 源码(与旧页内联版本逐行等价)        |
-| `src/composables/useFluidField.ts`    | 上下文生命周期、共享时钟、悬停与搅动状态 |
-| `src/components/flux/FluxCapsule.vue` | 一块画布一张卡,含降级兜底                |
-| `src/views/FluxStudioView.vue`        | 筛选栏、计数器、流动开关与栅格           |
+如果 FLUX 给了你新的界面灵感，欢迎给项目一颗 Star。
 
-几个刻意这么做(或刻意不这么做)的地方:
-
-- **一条 rAF 时钟驱动六块画布**:六次独立 `requestAnimationFrame` 会让主线程排六遍回调。时钟在模块级按订阅数启停,没人订阅就停摆;页面切到后台也停摆,否则切回来会一次性追帧。
-- **筛选只切 `visible`,不用 `v-if` 增删卡片**:销毁组件等于销毁 WebGL 上下文,切一次筛选要重建六个,而且 `flowTime` 进度归零、花纹从头开始。隐藏时只是停掉绘制。
-- **卸载时主动 `WEBGL_lose_context.loseContext()`**:热更新会反复重建组件,等 GC 回收会先撞上浏览器的上下文上限。
-- **`devicePixelRatio` 封顶 2**,且只在尺寸真的变了时才重设 drawingBuffer——给 canvas 宽高赋值本身会清空画布。
-- **动效降级**:`prefers-reduced-motion` 下不订阅时钟,只定格渲染一帧(系统偏好优先于页内开关);页内另有「暂停流动」,暂停是退订时钟而不是让它在后台空转。
-- **WebGL 不可用或上下文被回收**时,卡片铺一层同色系 CSS 渐变,而不是留一个空白框或一张死图。
-- **主题数据存在两份**(旧页内联的 `CARDS` 与 `fluxThemes.ts`)。改主题以 TS 那份为准,旧页按需另开一次提交同步——它必须保持单文件自包含,不能反过来 import。
-
-## 仪表盘工作台
-
-一个**内容仪表盘**的界面示范,不依赖任何 UI 组件库、原子 CSS 框架与图标库:视觉细节全部由 `src/styles/tokens.css` 的设计令牌 + 手写 CSS 实现,下面十块卡片没有一张来自组件库。唯一用到的第三方图表库是 `sk-chart-duo`(零传递依赖的 SVG 库),只承担「工作进度」那一块的工作日柱状图,配色仍从 `tokens.css` 取值。
-
-| 区块       | 组件                   | 说明                                                                                       |
-| ---------- | ---------------------- | ------------------------------------------------------------------------------------------ |
-| 顶部导航   | `AppNavbar`            | 品牌标识、深色菜单胶囊组(选中项为滑动指示器)、设置下拉与用户操作                           |
-| 概览指标   | `StatOverview`         | 四条等宽指标胶囊 + 三项 KPI(含环比徽标与七周点阵,中性指标 delta 走灰色)                    |
-| 作者身份卡 | `EmployeeProfileCard`  | 照片 + 底部渐变遮罩上的姓名/岗位                                                           |
-| 信息手风琴 | `DeviceAccordion`      | 养老金 / 设备 / 薪酬 / 福利四组数据,可展开收起                                             |
-| 工时进度   | `WorkProgressCard`     | 工作日折纸柱状图(`sk-chart-duo`),悬停与键盘左右键切换当日工时                              |
-| 工时解读   | `ProgressInsightPanel` | 图表右侧解读栏:本周合计、环比与工时构成三项事实,不再写结论句                               |
-| 工时计时   | `TimeTrackerCard`      | 横排紧凑计时卡:圆环按已计时长/目标 8 小时现算,播放/暂停真实走时                            |
-| 入职概览   | `OnboardingCard`       | 总完成率与三条分项进度                                                                     |
-| 洞察卡     | `InsightCard`          | 三个静态事实块(入职 40% / 本周工时 29.4 / 开发与修复 54%),不再轮播                         |
-| 入职任务   | `OnboardingTaskCard`   | 深色清单卡,位于「入职进度 + 洞察卡」那一行的下方                                           |
-| 日程表     | `ScheduleCard`         | 按月过滤的日程(9 月 2 条、10 月 1 条、11 月空状态),08:00–17:00 全天网格,带「示例数据」角标 |
-
-接业务时替换 `src/data/dashboard.ts` 的数据源即可,组件不持有任何文案。
-
-### 响应式
-
-布局跟随**组件自身可用宽度**而非浏览器视口(`.stage` 为 `container-type: inline-size`),因此把仪表盘嵌进任意宽度的侧栏/抽屉都能正确降级。
-
-| 容器宽度   | 档   | 栅格                        |
-| ---------- | ---- | --------------------------- |
-| > 1080px   | 桌面 | 四列命名区域,日程表跨中两列 |
-| 720–1080px | 平板 | 两列,日程表通栏             |
-| ≤ 720px    | 手机 | 单列纵向堆叠                |
-
-字号、圆角、内边距一律 `clamp()` 流式缩放,不在断点上跳变;`prefers-reduced-motion` 下入场动画与过渡一并降级。
-
-## 路由与部署
-
-- 路由用**哈希模式**(`createWebHashHistory`):站点是纯静态托管,没有 SPA rewrite,history 模式下刷新 `/color-lab` 会被服务端判成 404。
-- 构建配 `base: './'`(相对路径),因此 `dist/` 既能放在域名根目录,也能放在 GitHub Pages 的项目子路径 `/shuke-lab-flux/` 下,不需要为仓库改配置。
-- 产物是普通静态目录,任意静态服务器都能跑:`npm run build && npm run preview`,或 `npx serve dist`。
-- **GitHub Pages 已启用**,Source 为 GitHub Actions:`.github/workflows/deploy-pages.yml` 在 push 到 `main` 时跑 `npm run build`,校验冻结文件未被改动后把 `dist/` 作为 Pages 产物部署,站点在 <https://ktboy.github.io/shuke-lab-flux/>。
-
-### 性能预算
-
-构建产物体积(可作为后续改动的对照基线):
-
-| 资源                                         | 原始 / gzip        |
-| -------------------------------------------- | ------------------ |
-| `index.js`(Vue + Router + 外壳 + 颜色实验室) | 127 KB / 55 KB     |
-| `DashboardView.js`(路由懒加载,十块卡片)      | 40 KB / 14 KB      |
-| `ColorLabLegacyView.js`(路由懒加载)          | 1.0 KB / 0.6 KB    |
-| `index.css`(全部手写样式)                    | 17 KB / 4.5 KB     |
-| `DashboardView.css`                          | 25 KB / 5.4 KB     |
-| `ColorLabLegacyView.css`                     | 1.2 KB / 0.5 KB    |
-| `flux/index.html`                            | 19 KB,零请求零依赖 |
-
-配套做法:
-
-- 工作台、内容仪表盘和旧版页按路由懒加载。颜色实验室与外壳、Vue/Router 一起打包，进入实验室时才挂载 WebGL 画布。
-- **六块 WebGL 画布是这一页真正的成本所在**,不在 JS 体积而在 GPU:每块画布跑两层 5 阶 FBM,`devicePixelRatio` 封顶 2;被筛掉的卡片停掉绘制、暂停按钮直接退订时钟、页面切到后台时钟停摆。
-- 5 张 1 KB 上下的头像/设备图被 Vite 内联为 data URL,不额外发请求;30 KB 的人像图单独成文件并走内容哈希缓存。
-- Inter 以可变字体子集分发,只下载实际用到的字重与字符区间。
-- `assets/` 下的录屏 GIF/MP4 约 24 MB,只服务于 README 展示,不进入构建产物,也不会被浏览器在访问站点时下载。
-
-## 工程约定
-
-摘要如下,完整且权威的版本(含禁止事项与提交前命令)在 **[AGENTS.md](./AGENTS.md)**。
-
-- **无自动导入**:`.vue` 与 `.ts` 中的 Vue API 均需显式 `import`,类型导入用 `import type`。
-- **令牌驱动**:颜色/圆角/字号/阴影统一取自 `src/styles/tokens.css` 的 CSS 变量,组件里不写魔法色值。
-- **数据与视图分离**:文案与指标集中在 `src/data/dashboard.ts`,组件只负责渲染。
-- **BEM 命名**:样式类一律 `block__elem--mod`,`<style scoped>` 独占。
-- **外壳常驻,页面不画导航**:三个页面都挂在 `src/layouts/AppShell.vue` 下,顶部导航与页脚署名只此一份;导航高亮由当前路由推导,view 里不要再引 `AppNavbar`。
-- **重资源组件要自己收尾**:WebGL 上下文、`matchMedia` 监听、rAF 订阅一律在 `onScopeDispose` 里摘掉,新增带这类资源的组件照此办理。
-- **`public/flux/index.html` 是"外来户"**:它保持零依赖单文件,不参与构建、不接设计令牌,改动它请另开一次提交,别和仪表盘改动混在一起。
-
-## 项目结构
-
-```
-.
-├── public/flux/index.html   # FLUX 旧版单文件,零依赖,构建时原样拷贝(冻结)
-├── src/
-│  ├── assets/img/           # 素材(人像、设备、头像)
-│  ├── components/
-│  │  ├── dashboard/         # 仪表盘业务卡片
-│  │  ├── flux/              # FluxCapsule 一块 WebGL 胶囊卡
-│  │  └── ui/                # AppIcon / AvatarStack 等无业务原子件
-│  ├── composables/          # useFluidField、useTimeTracker、useOnboardingTasks
-│  │  └── __tests__/         # 时钟启停、暂停门控、搅动衰减、降级路径
-│  ├── data/                 # 内容与类型:dashboard、fluxThemes、icons(+ __tests__)
-│  ├── layouts/AppShell.vue  # 渐变画布 + 常驻导航 + 页脚,三个页面共用
-│  ├── router/               # 路由表与路由名常量
-│  ├── styles/               # tokens.css 设计令牌、base.css 重置与复用类
-│  ├── test/setup.ts         # jsdom 环境补齐(matchMedia 等)
-│  ├── views/                # DashboardView / FluxStudioView / ColorLabLegacyView
-│  ├── webgl/fluxShader.ts   # FLUX 着色器 GLSL 源码
-│  ├── App.vue
-│  └── main.ts
-├── .husky/                  # pre-commit(lint-staged)与 commit-msg(commitlint)
-├── assets/                  # README 用的演示图与录屏
-├── scripts/                 # 素材压缩、无头截图脚本
-├── AGENTS.md                # 人与 AI 共用的硬约束清单
-├── CONTRIBUTING.md          # 流程细节
-├── commitlint.config.js     # 提交信息规则
-├── vitest.config.ts         # 测试环境与覆盖率门槛
-├── .prettierignore          # 挡住冻结文件与产物
-└── index.html               # Vue 应用外壳
-```
-
-## 浏览器支持
-
-现代常青浏览器(Chrome / Edge / Safari 16.4+ / Firefox 110+)。用到 CSS 容器查询、`mask`、WebGL 等现代特性,不支持 IE。
-
-## 质量门禁
-
-**CI**(`.github/workflows/ci.yml`)按顺序跑:ESLint → Prettier → `vue-tsc` → Vitest 覆盖率 → 构建 → `cmp` 校验 FLUX 单文件未被改动;PR 还要过 commitlint。
-
-**本地钩子**(husky + lint-staged):`pre-commit` 只对暂存文件跑 `eslint --fix` 与 `prettier --write`,`commit-msg` 跑 commitlint。克隆仓库后 `npm ci` 会通过 `prepare` 脚本自动装好钩子。
-
-**测试**放在被测代码同层的 `__tests__/` 下,覆盖率只统计有逻辑的 `src/composables` 与 `src/data` 两层(门槛 80/70/75/80,语句/分支/函数/行),组件视觉正确性由人工验收兜底,不拿数字假装覆盖。
-
-## 贡献
-
-1. 先读 **[AGENTS.md](./AGENTS.md)**——那是人与 AI 贡献者共用的硬约束清单(冻结文件、双份主题数据、不许加的依赖、提交前命令)。
-2. 从 `main` 切分支,一个 PR 只做一件事;提交信息走 Conventional Commits,钩子会拦。
-3. 涉及视觉改动时,附上改动前后的截图;改动 `public/flux/index.html` 的 PR 单独开。
-
-流程细节见 [CONTRIBUTING.md](./CONTRIBUTING.md)。
-
-## 许可证
-
-[MIT](./LICENSE)
+[许可证](LICENSE)
