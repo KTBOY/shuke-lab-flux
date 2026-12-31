@@ -1,6 +1,6 @@
 <!--
  * @Author: zlc
- * @Description: 404 视图 —— 路由兜底页：大号状态码、一张常驻 FLUX 胶囊与两个回程入口（实验室 / 仪表盘）
+ * @Description: 未知地址提供返回工作台的入口。
 -->
 <template>
   <div class="not-found">
@@ -9,19 +9,9 @@
     <h1 class="not-found__title">{{ NOT_FOUND_UI.title }}</h1>
     <p class="not-found__desc">{{ NOT_FOUND_UI.desc }}</p>
 
-    <!-- 单张胶囊给空页面留一点本站的材质感；visible/running 常开，WebGL 不可用时组件自带静态兜底 -->
-    <div class="not-found__capsule">
-      <FluxCapsule :theme="FLUX_THEMES[0]" :seed="1" visible running />
-    </div>
-
     <div class="not-found__actions">
-      <RouterLink class="pill" :to="{ name: ROUTE_NAME.colorLab }">
-        <AppIcon name="disc" :size="13" class="pill__icon" />
-        <span>{{ NOT_FOUND_UI.toColorLab }}</span>
-      </RouterLink>
-
-      <RouterLink class="pill" :to="{ name: ROUTE_NAME.dashboard }">
-        <span>{{ NOT_FOUND_UI.toDashboard }}</span>
+      <RouterLink class="pill" :to="{ name: ROUTE_NAME.workbench }">
+        <span>{{ NOT_FOUND_UI.toWorkbench }}</span>
         <AppIcon name="arrow-up-right" :size="12" class="pill__icon" />
       </RouterLink>
     </div>
@@ -29,10 +19,8 @@
 </template>
 
 <script setup lang="ts">
-import FluxCapsule from '@/components/flux/FluxCapsule.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { NOT_FOUND_UI } from '@/data/dashboard'
-import { FLUX_THEMES } from '@/data/fluxThemes'
 import { ROUTE_NAME } from '@/router'
 
 defineOptions({ name: 'NotFound-View' })
@@ -70,12 +58,6 @@ defineOptions({ name: 'NotFound-View' })
   color: var(--c-ink-2);
 }
 
-.not-found__capsule {
-  width: clamp(240px, 32cqi, 320px);
-  margin-top: clamp(20px, 3.4cqi, 32px);
-  text-align: left;
-}
-
 .not-found__actions {
   display: flex;
   align-items: center;
@@ -85,7 +67,6 @@ defineOptions({ name: 'NotFound-View' })
   margin-top: clamp(20px, 3.4cqi, 32px);
 }
 
-/* 入口胶囊与实验室头部操作同一套样式口径，令牌取色、不另起炉灶 */
 .pill {
   display: flex;
   align-items: center;
@@ -128,7 +109,7 @@ defineOptions({ name: 'NotFound-View' })
   outline-offset: 2px;
 }
 
-/* 入场错峰与外壳、实验室同一节拍：状态码先立，胶囊与入口随后 */
+/* 状态码、说明与回程入口依次显示 */
 .not-found > * {
   animation: rise-in 0.5s cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
 }
@@ -143,9 +124,5 @@ defineOptions({ name: 'NotFound-View' })
 
 .not-found > :nth-child(4) {
   animation-delay: 0.22s;
-}
-
-.not-found > :nth-child(5) {
-  animation-delay: 0.3s;
 }
 </style>

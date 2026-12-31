@@ -28,7 +28,7 @@ export type CommandKind = 'page' | 'action' | 'entity'
 export type CommandEntityKind = 'user' | 'role' | 'menu'
 
 export interface CommandItem {
-  /** 全局唯一，动作类带前缀（如 apply-theme:aurora），实体类带 kind 前缀 */
+  /** 全局唯一，动作类带前缀（如 logout），实体类带 kind 前缀 */
   id: string
   kind: CommandKind
   /** 主文案（页面名 / 动作名 / 实体名） */
@@ -56,9 +56,7 @@ export interface CommandGroup {
 /** 动作标识：组件执行分支与这里一一对应，新增动作两边同改 */
 export const COMMAND_ACTION = {
   toggleColorMode: 'toggle-color-mode',
-  restoreDefaultTheme: 'restore-default-theme',
   logout: 'logout',
-  applyThemePrefix: 'apply-theme:',
 } as const
 
 /* ---------------- 文案 ---------------- */
@@ -105,7 +103,7 @@ const PAGE_ITEMS: CommandItem[] = [
     id: 'page:workbench',
     kind: 'page',
     label: WORKBENCH_NAV_LABEL,
-    hint: '登录后的默认落点：登录脉搏与五张侧卡',
+    hint: '查看登录趋势、操作量与成功率',
     icon: 'briefcase',
     keywords: '工作台 登录 脉搏 workbench login',
     routeName: 'workbench',
@@ -146,29 +144,21 @@ const PAGE_ITEMS: CommandItem[] = [
     keywords: '权限星图 权限 角色 用户 菜单 星图 permissions map',
     routeName: 'permissions',
   },
-  {
-    id: 'page:color-lab',
-    kind: 'page',
-    label: '颜色实验室',
-    hint: 'FLUX 流体配色，选主题应用到全站',
-    icon: 'disc',
-    keywords: '颜色实验室 颜色 配色 主题 换肤 lab flux color theme',
-    routeName: 'color-lab',
-  },
-  {
-    id: 'page:color-lab-legacy',
-    kind: 'page',
-    label: '颜色实验室 · 旧版',
-    hint: '零依赖单文件版 FLUX',
-    icon: 'history',
-    keywords: '旧版 单文件 实验室 legacy flux old',
-    routeName: 'color-lab-legacy',
-  },
   ...ADMIN_PAGES.map<CommandItem>((page) => ({
     ...page,
     id: 'page:' + page.routeName,
     kind: 'page',
-    keywords: [page.routeName, page.label, page.hint].join(' '),
+    keywords: [
+      page.routeName,
+      page.label,
+      page.hint,
+      ...(page.routeName === 'settings'
+        ? [
+            '配色 颜色 换肤 主题与外观 应用 主题设置 theme color',
+            ...FLUX_THEMES.map((theme) => theme.en + ' ' + theme.cn),
+          ]
+        : []),
+    ].join(' '),
   })),
 ]
 
@@ -177,19 +167,10 @@ const ACTION_ITEMS: CommandItem[] = [
     id: `action:${COMMAND_ACTION.toggleColorMode}`,
     kind: 'action',
     label: '切换深色 / 浅色模式',
-    hint: '全站深浅外观，与实验室主题正交',
+    hint: '切换工作台外观，保留当前配色',
     icon: 'moon',
     keywords: '深色 暗色 浅色 夜间 模式 dark light mode 切换',
     actionId: COMMAND_ACTION.toggleColorMode,
-  },
-  {
-    id: `action:${COMMAND_ACTION.restoreDefaultTheme}`,
-    kind: 'action',
-    label: '恢复默认主题',
-    hint: '摘掉实验室应用的配色，回到默认黄色令牌',
-    icon: 'history',
-    keywords: '恢复 默认 主题 黄色 重置 reset default theme',
-    actionId: COMMAND_ACTION.restoreDefaultTheme,
   },
   {
     id: `action:${COMMAND_ACTION.logout}`,
@@ -200,16 +181,6 @@ const ACTION_ITEMS: CommandItem[] = [
     keywords: '退出 登录 注销 登出 切换账号 logout sign out exit account',
     actionId: COMMAND_ACTION.logout,
   },
-  /* 每套 FLUX 主题一条「应用主题」动作：在面板里直接换肤，不必先去实验室 */
-  ...FLUX_THEMES.map<CommandItem>((theme) => ({
-    id: `action:${COMMAND_ACTION.applyThemePrefix}${theme.id}`,
-    kind: 'action',
-    label: `应用主题 ${theme.en}`,
-    hint: `${theme.cn} · 把这套 FLUX 配色应用到全站`,
-    icon: 'zap',
-    keywords: `应用 主题 换肤 配色 ${theme.en} ${theme.cn} ${theme.id} apply theme`,
-    actionId: `${COMMAND_ACTION.applyThemePrefix}${theme.id}`,
-  })),
 ]
 
 const ENTITY_KIND_LABEL: Record<CommandEntityKind, string> = {

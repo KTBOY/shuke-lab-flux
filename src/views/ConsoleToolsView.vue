@@ -45,7 +45,7 @@
         <div class="panel tools__panel">
           <div class="tools__setting">
             <div>
-              <h2>{{ COLOR_LAB_NAV_LABEL }}</h2>
+              <h2>{{ ui.theme }}</h2>
               <p class="muted">{{ ui.current }} · {{ currentTheme?.cn ?? ui.defaultTheme }}</p>
             </div>
             <button
@@ -59,7 +59,7 @@
                 <i
                   v-for="theme in FLUX_THEMES"
                   :key="theme.id"
-                  :style="{ backgroundColor: theme.paid }"
+                  :style="{ backgroundColor: fluxThemeToTokens(theme)['--c-accent'] }"
                 />
               </span>
               {{ labOpen ? ui.closeLab : ui.openLab }}
@@ -67,7 +67,7 @@
             </button>
           </div>
           <div id="settings-lab" v-show="labOpen" class="tools__lab">
-            <FluxStudio embedded :active="labOpen" />
+            <FluxStudio :active="labOpen" />
           </div>
         </div>
         <div class="panel tools__panel tools__setting">
@@ -243,8 +243,8 @@
 <script setup lang="ts">
 import { computed, ref, watch, nextTick, onScopeDispose, useTemplateRef } from 'vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
-import { COLOR_LAB_NAV_LABEL } from '@/data/dashboard'
 import { FLUX_THEMES } from '@/data/fluxThemes'
+import { fluxThemeToTokens } from '@/data/themeBridge'
 import { useDashboardTheme } from '@/composables/useDashboardTheme'
 import FluxStudio from '@/components/flux/FluxStudio.vue'
 import WorkbenchShell from '@/components/workbench/WorkbenchShell.vue'

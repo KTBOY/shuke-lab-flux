@@ -1,6 +1,6 @@
 <!--
  * @Author: zlc
- * @Description: 仪表盘视图 —— 标题行（本周基线 + 问候副行、示例数据角标与颜色实验室入口）、指标区、卡片栅格（容器查询降级，超宽屏四列）
+ * @Description: 仪表盘视图 —— 标题行（本周基线 + 问候副行、示例数据角标）、指标区、卡片栅格（容器查询降级，超宽屏四列）
 -->
 <template>
   <div class="dashboard">
@@ -12,12 +12,6 @@
           <SampleBadge />
         </p>
       </div>
-
-      <RouterLink class="hero__entry" :to="{ name: ROUTE_NAME.colorLab }">
-        <AppIcon :name="COLOR_LAB_ENTRY.icon" :size="15" class="hero__entry-icon" />
-        <span>{{ COLOR_LAB_ENTRY.action }}</span>
-        <AppIcon name="arrow-up-right" :size="12" class="hero__entry-arrow" />
-      </RouterLink>
     </div>
 
     <StatOverview />
@@ -57,9 +51,7 @@ import SampleBadge from '@/components/dashboard/SampleBadge.vue'
 import StatOverview from '@/components/dashboard/StatOverview.vue'
 import TimeTrackerCard from '@/components/dashboard/TimeTrackerCard.vue'
 import WorkProgressCard from '@/components/dashboard/WorkProgressCard.vue'
-import AppIcon from '@/components/ui/AppIcon.vue'
-import { COLOR_LAB_ENTRY, DASHBOARD_WEEK_LABEL, WELCOME_TITLE } from '@/data/dashboard'
-import { ROUTE_NAME } from '@/router'
+import { DASHBOARD_WEEK_LABEL, WELCOME_TITLE } from '@/data/dashboard'
 
 defineOptions({ name: 'Dashboard-View' })
 </script>
@@ -106,54 +98,6 @@ defineOptions({ name: 'Dashboard-View' })
   margin: 0;
   font-size: var(--fs-body);
   color: var(--c-ink-3);
-}
-
-.hero__entry {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  flex: none;
-  padding: clamp(6px, 0.9cqi, 8px) clamp(12px, 1.6cqi, 16px);
-  border: 1px solid var(--c-line);
-  border-radius: var(--r-pill);
-  background: var(--c-surface);
-  box-shadow: var(--sd-float);
-  color: var(--c-ink-2);
-  font-size: var(--fs-mini);
-  letter-spacing: 0.01em;
-  text-decoration: none;
-  transition:
-    color 0.16s ease,
-    border-color 0.16s ease,
-    transform 0.18s ease;
-}
-
-.hero__entry:hover {
-  color: var(--c-ink);
-  border-color: var(--c-line-dash);
-  transform: translateY(-1px);
-}
-
-.hero__entry:active {
-  transform: translateY(0);
-}
-
-.hero__entry-icon {
-  color: var(--c-ink-3);
-  transition: color 0.16s ease;
-}
-
-.hero__entry-arrow {
-  color: var(--c-ink-4);
-  transition: color 0.16s ease;
-}
-
-.hero__entry:hover .hero__entry-icon {
-  color: var(--c-ink);
-}
-
-.hero__entry:hover .hero__entry-arrow {
-  color: var(--c-accent-deep);
 }
 
 /* —— 栅格：三栏各自独立成列，列高由内容决定 —— */

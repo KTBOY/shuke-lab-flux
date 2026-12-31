@@ -13,9 +13,6 @@ import type { IconName } from '@/data/icons'
 export const AVATARS = [avatar1, avatar2, avatar3, avatar4] as const
 
 /* ---------------- 顶部导航 ---------------- */
-/** 菜单里真正跳转的项，标签常量供 AppNavbar 判定渲染成路由链接 */
-export const COLOR_LAB_NAV_LABEL = '颜色实验室'
-
 /** 权限星图入口标签，同样是真跳转项 */
 export const PERMISSIONS_NAV_LABEL = '权限星图'
 
@@ -36,7 +33,6 @@ export const NAV_ITEMS = [
   '仪表盘',
   USERS_NAV_LABEL,
   PERMISSIONS_NAV_LABEL,
-  COLOR_LAB_NAV_LABEL,
 ] as const
 
 export const ACTIVE_NAV = '仪表盘'
@@ -48,7 +44,7 @@ export const HIDDEN_ENTRY_LABELS: readonly string[] = [
   PERMISSIONS_NAV_LABEL,
 ]
 
-export const BRAND = 'Crestio'
+export const BRAND = 'FLUX'
 export const SETTING_LABEL = '设置'
 export const WELCOME_TITLE = '欢迎回来'
 
@@ -637,22 +633,7 @@ export const SCHEDULE_EVENTS: ScheduleEvent[] = [
   },
 ]
 
-/* ---------------- 二级页入口（首页 hero 右侧胶囊） ---------------- */
-export interface PageEntry {
-  /** 首页入口胶囊的图标 */
-  icon: IconName
-  title: string
-  desc: string
-  action: string
-}
-
-export const COLOR_LAB_ENTRY: PageEntry = {
-  icon: 'disc',
-  title: 'FLUX 颜色实验室',
-  desc: '为你的 Vue 仪表盘试一套配色，查看浅色和深色效果，复制 CSS 带走。',
-  action: '进入颜色实验室',
-}
-
+/* ---------------- 参数配置 · 主题与外观 ---------------- */
 export interface FluxStudioUi {
   /** 左栏筛选区的小标题 */
   filtersTitle: string
@@ -660,13 +641,9 @@ export interface FluxStudioUi {
   filterAll: string
   flowPause: string
   flowResume: string
-  /** 材质交互提示，首次进入时告诉用户胶囊是可以搅动的 */
-  hint: string
-  /** 指向旧版零依赖单文件的按钮文案 */
-  toLegacy: string
   /** 计数器的分母说明，如「套主题」 */
   counterUnit: string
-  /** 把当前选中的 FLUX 主题应用为全站仪表盘主题的按钮文案 */
+  /** 把当前选中的 FLUX 主题应用为工作台主题的按钮文案 */
   applyToDashboard: string
   /** 应用成功后按钮短暂显示的反馈文案，后接主题英文名 */
   applyDone: string
@@ -689,17 +666,15 @@ export const FLUX_STUDIO_UI: FluxStudioUi = {
   filterAll: '全部',
   flowPause: '暂停流动',
   flowResume: '继续流动',
-  hint: '把指针放进胶囊里划动，云雾会被搅动，停下后约一秒平滑回落',
-  toLegacy: '旧版单文件页',
   counterUnit: '套主题',
-  applyToDashboard: '应用到仪表盘',
+  applyToDashboard: '应用到工作台',
   applyDone: '已应用',
-  applyNeedSelect: '先在左栏选一套主题，再应用到仪表盘',
+  applyNeedSelect: '先选择一套主题，再应用到工作台',
   restoreDefault: '恢复默认主题',
   exportCss: '导出 CSS',
   exportJson: '导出 JSON',
   exportDone: '已导出',
-  exportNeedSelect: '先在左栏选一套主题，再导出它的配色',
+  exportNeedSelect: '先选择一套主题，再导出配色',
 }
 
 export interface NotFoundUi {
@@ -709,45 +684,20 @@ export interface NotFoundUi {
   title: string
   /** 辅助说明：地址可能写错，或页面已被挪走 */
   desc: string
-  /** 回颜色实验室的入口文案 */
-  toColorLab: string
-  /** 去仪表盘的入口文案 */
-  toDashboard: string
+  toWorkbench: string
 }
 
 export const NOT_FOUND_UI: NotFoundUi = {
   code: '404',
   title: '这一页找不到了',
-  desc: '地址可能写错了，或者这一页已经被挪走。挑个熟悉的地方回去吧。',
-  toColorLab: '回颜色实验室',
-  toDashboard: '去仪表盘',
-}
-
-export interface FluxLegacyUi {
-  /** 旧版页标题，点明它是零依赖单文件而非 Vue 实现 */
-  title: string
-  /** 说明旧版与 Vue 版的关系，避免读者以为是两个不同的产品 */
-  desc: string
-  /** iframe 的无障碍标题，屏幕阅读器据此读出框架内容 */
-  frameTitle: string
-  /** 指回 Vue 版的按钮文案 */
-  toStudio: string
-  /** 直接打开裸单文件页的按钮文案 */
-  openExternal: string
-}
-
-export const FLUX_LEGACY_UI: FluxLegacyUi = {
-  title: 'FLUX 颜色生成器 · 旧版单文件',
-  desc: 'public/flux/index.html 原样发布，不参与构建、零依赖；材质与交互与 Vue 版等价',
-  frameTitle: 'FLUX 流体色彩实验',
-  toStudio: '返回 Vue 版',
-  openExternal: '新窗口打开',
+  desc: '请检查页面地址，或返回工作台继续浏览。',
+  toWorkbench: '返回工作台',
 }
 
 export interface LoginUi {
-  /** 左侧深色面板的一句口号，压在 FLUX 胶囊下方 */
+  /** 左侧深色面板标题 */
   slogan: string
-  /** 口号下面的弱说明：点明管理区与实验室的公开口径 */
+  /** 工作台功能简介 */
   visualNote: string
   /** 表单标题 */
   title: string
@@ -777,8 +727,6 @@ export interface LoginUi {
   quickEntry: string
   /** 一键体验的弱说明 */
   quickEntryHint: string
-  /** 登录页回公开实验室的链接文案 */
-  toColorLab: string
   /** 顶栏未登录时登录入口的文案 */
   navLogin: string
   /** 顶栏账号菜单的可访问名与标题 */
@@ -788,11 +736,11 @@ export interface LoginUi {
 }
 
 export const LOGIN_UI: LoginUi = {
-  slogan: '从颜色实验室\n到数据工作台',
-  visualNote: '登录后查看运营数据、管理团队成员，追溯每一项权限的来源。',
+  slogan: '团队运营\n一目了然',
+  visualNote: '查看登录趋势，管理团队成员，追溯每一项权限的来源。',
   title: '登录工作台',
-  subtitle: '选一个演示身份进入管理区，实验室不登录也能逛',
-  demoHint: '演示模式：任意非空密码即可登录，不校验真实凭据',
+  subtitle: '选择演示身份登录，或点击下方「一键体验」。',
+  demoHint: '演示环境可填写任意非空密码，请勿使用真实密码。',
   userLabel: '登录身份',
   userPlaceholder: '请选择一位演示用户',
   rolesLabel: '持有角色',
@@ -804,7 +752,6 @@ export const LOGIN_UI: LoginUi = {
   submitting: '登录中…',
   quickEntry: '一键体验',
   quickEntryHint: '使用可用的演示账号直接进入',
-  toColorLab: '先逛逛颜色实验室',
   navLogin: '登录',
   accountMenuLabel: '账号',
   logout: '退出登录',

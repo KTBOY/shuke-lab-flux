@@ -22,17 +22,6 @@
           </RouterLink>
 
           <RouterLink
-            v-else-if="item === COLOR_LAB_NAV_LABEL"
-            class="nav__item"
-            :class="{ 'is-active': item === activeLabel }"
-            :aria-current="item === activeLabel ? 'page' : undefined"
-            :data-label="item"
-            :to="{ name: ROUTE_NAME.colorLab }"
-          >
-            {{ item }}
-          </RouterLink>
-
-          <RouterLink
             v-else-if="item === USERS_NAV_LABEL"
             class="nav__item"
             :class="{ 'is-active': item === activeLabel }"
@@ -142,7 +131,7 @@
         <AppIcon name="bell" :size="16" />
       </button>
 
-      <!-- 用户区：已登录是头像+姓名的账号菜单（内含退出），未登录退化为去登录页的入口（实验室公开，顶栏在未登录时也会出现） -->
+      <!-- 用户区：已登录是头像+姓名的账号菜单（内含退出），未登录退化为去登录页的入口 -->
       <div ref="userWrap" class="nav__user">
         <template v-if="currentUser">
           <button
@@ -194,7 +183,6 @@ import {
   ACTIVE_NAV,
   AUTHOR,
   BRAND,
-  COLOR_LAB_NAV_LABEL,
   HIDDEN_ENTRY_LABELS,
   LOGIN_UI,
   NAV_ITEMS,
@@ -210,7 +198,7 @@ defineOptions({ name: 'Dashboard-AppNavbar' })
 const route = useRoute()
 const router = useRouter()
 
-/** 深浅模式与桥接主题正交：这里只管 data-theme，accent 仍归实验室主题 */
+/** 深浅模式与桥接主题正交：这里只管 data-theme，accent 仍归主题设置 */
 const { isDark, toggleColorMode } = useColorMode()
 
 /** 登录态是模块级单例：用户区只读 currentUser 渲染，退出走 logout 后回登录页 */
@@ -236,11 +224,7 @@ const visibleNavItems = computed(() =>
   NAV_ITEMS.filter((item) => !HIDDEN_ENTRY_LABELS.includes(item)),
 )
 
-/** 实验室两项（Vue 版与旧版单文件）共用一个入口，工作台、用户管理与星图各自成项，高亮跟着路由走；其余是模板里的占位菜单 */
 const activeLabel = computed(() => {
-  if (route.name === ROUTE_NAME.colorLab || route.name === ROUTE_NAME.colorLabLegacy) {
-    return COLOR_LAB_NAV_LABEL
-  }
   if (route.name === ROUTE_NAME.workbench) return WORKBENCH_NAV_LABEL
   if (route.name === ROUTE_NAME.permissions) return PERMISSIONS_NAV_LABEL
   if (route.name === ROUTE_NAME.users) return USERS_NAV_LABEL
@@ -303,7 +287,7 @@ function revealActive(): void {
   }
 }
 
-/** 占位菜单没有对应页面，在实验室里点它等于要回仪表盘，否则看起来像点了没反应 */
+/** 占位菜单没有对应页面，点击时返回内容仪表盘 */
 function onNavClick(item: string): void {
   activeNav.value = item
   if (route.name !== ROUTE_NAME.dashboard) void router.push({ name: ROUTE_NAME.dashboard })
@@ -484,7 +468,7 @@ onScopeDispose(() => {
   font-size: var(--fs-mini);
   letter-spacing: 0.01em;
   white-space: nowrap;
-  /* 同一规则也作用于链接形态的颜色实验室项，去掉浏览器默认下划线 */
+  /* 同一规则也作用于链接形态的导航项，去掉浏览器默认下划线 */
   text-decoration: none;
   transition: color 0.16s ease;
 }

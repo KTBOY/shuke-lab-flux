@@ -1,13 +1,10 @@
 /**
  * @Author: zlc
- * @Description: 路由表 —— 外壳常驻，七个页面（FLUX Vue 版 / 内容仪表盘 / 登录工作台 / 用户管理 / 权限星图 /
- *               FLUX 旧版单文件 / 404）挂在其下；登录页是外壳之外的独立顶层页。
- *               管理区四页带 meta.requiresAuth，守卫判定收口在 useAuth 的 guardVerdict
+ * @Description: 工作台及其管理页面共用登录守卫，登录页独立于应用外壳。
  */
 import { createRouter, createWebHashHistory } from 'vue-router'
 import type { RouteRecordRaw } from 'vue-router'
 import AppShell from '@/layouts/AppShell.vue'
-import FluxStudioView from '@/views/FluxStudioView.vue'
 import { guardVerdict, useAuth } from '@/composables/useAuth'
 import { ADMIN_PAGES } from '@/data/admin-pages'
 
@@ -19,8 +16,6 @@ export const ROUTE_NAME = {
   operationLogs: 'operation-logs',
   users: 'users',
   permissions: 'permissions',
-  colorLab: 'color-lab',
-  colorLabLegacy: 'color-lab-legacy',
   notFound: 'not-found',
   login: 'login',
 } as const
@@ -34,11 +29,9 @@ const routes: RouteRecordRaw[] = [
         path: '',
         redirect: { name: ROUTE_NAME.workbench },
       },
-      {
-        path: 'color-lab',
-        name: ROUTE_NAME.colorLab,
-        component: FluxStudioView,
-      },
+      // 兼容早期分享链接，主题设置与其他管理页面走同一登录守卫。
+      { path: 'color-lab', redirect: { name: 'settings' } },
+      { path: 'color-lab/legacy', redirect: { name: 'settings' } },
       {
         path: 'dashboard',
         name: ROUTE_NAME.dashboard,
@@ -95,12 +88,7 @@ const routes: RouteRecordRaw[] = [
         // 星图组件只在点进去时才要下载，与仪表盘同一懒加载口径
         component: () => import('@/views/PermissionMapView.vue'),
       },
-      {
-        path: 'color-lab/legacy',
-        name: ROUTE_NAME.colorLabLegacy,
-        // 旧版是 iframe 承载的零依赖单文件，与 Vue 版并列保留
-        component: () => import('@/views/ColorLabLegacyView.vue'),
-      },
+
       {
         // 兜底必须排在最后：哈希里写了不存在的路径时落到 404 页，而不是外壳里一片空白
         path: ':pathMatch(.*)*',
@@ -119,7 +107,7 @@ const routes: RouteRecordRaw[] = [
 
 export const router = createRouter({
   // 站点是纯静态托管（GitHub Pages / 直接双击 dist/index.html），没有 SPA rewrite，
-  // history 模式下刷新 /color-lab 会被服务端判成 404，故用哈希路由
+  // history 模式下刷新 /dashboard/workbench 会被服务端判成 404，故用哈希路由
   history: createWebHashHistory(),
   routes,
 })
@@ -127,7 +115,7 @@ export const router = createRouter({
 /*
  * 登录守卫：决策表在 useAuth.guardVerdict（纯函数、有单测），这里只做三件执行动作——
  * 未登录进管理区 → 登录页并带 redirect（登录后原样回跳）；已登录进登录页 → 工作台；其余放行。
- * 实验室（含旧版）与 404 没有 requiresAuth，访客直达，不挡演示流量。
+ * 未知地址保留公开的 404 提示。
  */
 router.beforeEach((to) => {
   const { isLoggedIn } = useAuth()

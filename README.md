@@ -1,60 +1,76 @@
-<h1 align="center">FLUX</h1>
+<h1 align="center">FLUX 工作台</h1>
 
 <p align="center">
-  <strong>搅动一枚流体胶囊，给 Vue 工作台换一套配色。</strong><br />
-  A WebGL color lab and an interactive Vue 3 dashboard by shuke Lab.
+  <strong>今天几点最忙？团队里谁能导出数据？</strong><br />
+  用交互图表看趋势，用权限星图查授权。<br />
+  Vue 3 · TypeScript · 开源管理工作台
 </p>
 
 <p align="center">
-  <a href="https://ktboy.github.io/shuke-lab-flux/#/color-lab" target="_blank" rel="noopener noreferrer"><strong>免登录试色</strong></a>
-  ·
-  <a href="https://ktboy.github.io/shuke-lab-flux/#/dashboard/workbench" target="_blank" rel="noopener noreferrer">工作台</a>
+  <a href="https://ktboy.github.io/shuke-lab-flux/#/dashboard/workbench" target="_blank" rel="noopener noreferrer"><strong>在线体验工作台 ↗</strong></a>
   ·
   <a href="https://ktboy.github.io/shuke-lab-flux/#/permissions" target="_blank" rel="noopener noreferrer">权限星图</a>
   ·
   <a href="#快速开始">快速开始</a>
 </p>
 
-[![FLUX 实机演示，从流体选色到工作台趋势变化，再到权限星图展开](assets/flux-tour.webp)](https://ktboy.github.io/shuke-lab-flux/#/color-lab)
+[![FLUX 工作台实录，登录后查看运营卡片与折纸柱状图，展开授权路径，切换深色模式](assets/flux-tour.webp)](https://ktboy.github.io/shuke-lab-flux/#/dashboard/workbench)
 
-跟着「极光」的蓝色，从流体胶囊看到工作台的选中菜单，再看它点亮星图上的授权路径。
+首次打开时，点 **「一键体验」** 就能进入演示。所有数据都来自本地样例，登录后会自动回到你打开的页面。请勿输入真实密码。
 
-## 01　颜色实验室
+## 01　工作台
 
-在六枚胶囊中找到 **AURORA**，移动指针搅动蓝紫色的云雾。点击胶囊上方的主题名，在浅色与深色预览之间切换，检查正文和按钮的对比度。
+**先看今天，再拉远到一周。** 登录按钮收成对勾，工作台卡片依次弹入。在「登录脉搏」里从「24 小时」切到「7 天」，总数和曲线一起更新。沿曲线移动指针，或用左右方向键逐个查看读数。
 
-[![移动指针搅动极光胶囊，切换深浅色预览并应用预设主题](assets/flux-color-lab.webp)](https://ktboy.github.io/shuke-lab-flux/#/color-lab)
+[![登录动效与工作台卡片入场，切换七天趋势并开启深色模式](assets/flux-workbench.webp)](https://ktboy.github.io/shuke-lab-flux/#/dashboard/workbench)
 
-- **带到工作台**　选中预设后点「应用到仪表盘」，再点「查看完整工作台」。浏览器会记住这套主题。
-- **带到自己的项目**　输入品牌 HEX，预览后点「复制主题 CSS」。六套预设还可以导出 CSS 或 JSON。
+[进入工作台 →](https://ktboy.github.io/shuke-lab-flux/#/dashboard/workbench)
 
-[打开颜色实验室 →](https://ktboy.github.io/shuke-lab-flux/#/color-lab)
+## 02　交互图表
 
-## 02　登录与工作台
+**哪一天的操作最集中？** 向下滚动到「近 7 天操作量」，把指针移过折纸柱状图。每根柱子展开时都会标出当天成功和失败的次数。上方的仪表盘单独显示近 24 小时的操作成功率。
 
-**把登录趋势从 24 小时切到 7 天。** 点「一键体验」，等登录按钮收成对勾、卡片依次入场。在「登录脉搏」里切换时间范围，观察总数和曲线一起变化，沿曲线移动指针查看每天的读数。
+[![光标在七根折纸柱之间移动，逐日显示操作总量和成功、失败明细](assets/flux-analytics.webp)](https://ktboy.github.io/shuke-lab-flux/#/dashboard/workbench)
 
-[![一键体验登录动效，工作台卡片弹入，切换到七天查看登录趋势](assets/flux-workbench.webp)](https://ktboy.github.io/shuke-lab-flux/#/dashboard/workbench)
-
-工作台使用演示数据。首次打开管理页面会先进入演示登录，完成后返回目标页。要换一个身份，可以选择演示用户，输入任意非空密码并按提示填写验证码。请勿输入真实密码。
-
-[体验工作台 →](https://ktboy.github.io/shuke-lab-flux/#/dashboard/workbench)　[查看登录日志 →](https://ktboy.github.io/shuke-lab-flux/#/login-logs)
+[查看操作日志 →](https://ktboy.github.io/shuke-lab-flux/#/operation-logs)
 
 ## 03　权限星图
 
-**陈嘉禾为什么能导出数据？** 点开「用户」分支，选择陈嘉禾。他同时拥有「运营」和「编辑」两个角色。切换右侧的角色选择器，沿着光点追踪菜单，只有「运营」这条路径通向「数据导出」。
+**陈嘉禾为什么能导出数据？** 展开「用户」分支，选择陈嘉禾。沿着光点从成员追到角色，再追到菜单。把「运营」切换成「编辑」，就能看到「数据导出」只出现在运营路径上。
 
-[![展开用户分支，选择陈嘉禾，在运营和编辑之间切换并追溯各自的菜单权限](assets/flux-permissions.webp)](https://ktboy.github.io/shuke-lab-flux/#/permissions)
+[![展开用户分支，选择陈嘉禾，切换运营和编辑角色，对比可访问的菜单](assets/flux-permissions.webp)](https://ktboy.github.io/shuke-lab-flux/#/permissions)
 
-也可以反过来查。在星图页按 **Ctrl + K** 或 **⌘ K**，输入「谁能导出数据？」。命令面板会根据本地权限数据列出用户、角色和菜单之间的关系。
+也可以反过来查。在工作台按 **Ctrl + K** 或 **⌘ K**，输入「谁能导出数据？」。命令面板会根据本地授权关系列出对应的成员和角色。
 
 [探索权限星图 →](https://ktboy.github.io/shuke-lab-flux/#/permissions)　[直接查看陈嘉禾的授权路径 →](https://ktboy.github.io/shuke-lab-flux/#/permissions?kind=user&id=chen-jiahe)
 
-## 继续探索
+## 04　团队与角色
 
-- [内容仪表盘](https://ktboy.github.io/shuke-lab-flux/#/dashboard)　查看折纸柱状图，启动工时计时器，按月浏览日程。
-- [用户管理](https://ktboy.github.io/shuke-lab-flux/#/users)　搜索成员、编辑资料、分配角色，查看账户状态。
-- [部门管理](https://ktboy.github.io/shuke-lab-flux/#/departments) · [菜单管理](https://ktboy.github.io/shuke-lab-flux/#/menus) · [操作日志](https://ktboy.github.io/shuke-lab-flux/#/operation-logs)　浏览组织结构、菜单层级和操作记录。
+**从工位找到人，从矩阵看分工。** 在「立体工作室」点选成员，翻转工牌查看可用菜单。切到「角色矩阵」，同一行里的勾选标记就能告诉你，这名成员同时承担了哪些角色。
+
+[![在立体工作室选择不同成员，翻转工牌，切换到角色矩阵](assets/flux-team.webp)](https://ktboy.github.io/shuke-lab-flux/#/users)
+
+[用户管理 →](https://ktboy.github.io/shuke-lab-flux/#/users)　[部门与成员 →](https://ktboy.github.io/shuke-lab-flux/#/departments)　[菜单授权 →](https://ktboy.github.io/shuke-lab-flux/#/menus)
+
+## 05　登录与操作日志
+
+**哪个时段的登录最密集？** 点击热力图上方的「高峰」定位到对应小时。斜纹标出有失败记录的时段，表格里的「查看详情」可以展开单次登录的账号、来源和结果。
+
+[![在登录活动热力图定位高峰时段，从记录列表打开登录详情](assets/flux-audit.webp)](https://ktboy.github.io/shuke-lab-flux/#/login-logs)
+
+[查看登录热力图 →](https://ktboy.github.io/shuke-lab-flux/#/login-logs)　[排查失败操作 →](https://ktboy.github.io/shuke-lab-flux/#/operation-logs)
+
+## 工作台偏好
+
+在[参数配置](https://ktboy.github.io/shuke-lab-flux/#/settings)中展开 **「主题与外观 → 调整配色」**。选择六套预设中的一套，预览深浅两种外观，点击「应用到工作台」。浏览器会记住你的选择。动图使用的是「极光」预设。
+
+<details>
+<summary><strong>自定义品牌色与导出</strong></summary>
+
+- 选择预设后，可以导出 CSS 变量或 JSON 色板。
+- 输入自定义 HEX 可以即时预览对比度，并用「复制主题 CSS」带走自定义配色。「应用到工作台」使用选中的预设。
+
+</details>
 
 ## 快速开始
 
@@ -67,37 +83,26 @@ npm ci
 npm run dev
 ```
 
-启动后打开[本地工作台](http://localhost:5173/#/dashboard/workbench)，或直达[免登录颜色实验室](http://localhost:5173/#/color-lab)。如果端口已被占用，请使用终端显示的地址。
-
-只想研究流体效果？下载 [原版单文件](public/flux/index.html)，直接用浏览器打开，或访问[在线单文件版](https://ktboy.github.io/shuke-lab-flux/flux/index.html)。
+启动后打开[本地工作台](http://localhost:5173/#/dashboard/workbench)，选择「一键体验」。如果端口已被占用，请使用终端显示的地址。
 
 ## 开发参考
 
-**Vue 3 · TypeScript · Vite · Pinia · WebGL · sk-chart-duo**
+**Vue 3 · TypeScript · Vite · Pinia · sk-chart-duo**
 
-界面用原生 CSS 和 SVG 构建。六枚胶囊共用一个动画时钟，每枚都有独立的 WebGL 画布。筛选时，隐藏的画布暂停绘制，重新显示时从上次停下的位置继续流动。
-
-<details>
-<summary><strong>配色如何从胶囊进入工作台</strong></summary>
-
-1. [主题数据](src/data/fluxThemes.ts)定义每套预设的三个主色。[片元着色器](src/webgl/fluxShader.ts)通过多层噪声扭曲坐标，在三种颜色之间插值。
-2. [流体渲染](src/composables/useFluidField.ts)把指针速度转换为流速变化。系统开启「减少动态效果」时显示静态帧，WebGL 不可用时回退到渐变背景。
-3. [主题映射](src/data/themeBridge.ts)把预设颜色转换成界面使用的 CSS 变量。[主题状态](src/composables/useDashboardTheme.ts)应用变量并保存主题 ID。部分图表保留固定配色。
-4. 自定义 HEX 用于[即时预览与复制 CSS](src/components/flux/FluxThemePreview.vue)。要修改内置预设，请编辑 `src/data/fluxThemes.ts`，保留冻结的 `public/flux/index.html` 原样。
-
-</details>
+工作台、权限星图和团队管理共用演示数据。登录曲线与折纸柱状图由 SVG 绘制。参数配置中的配色预览使用 WebGL，系统开启「减少动态效果」时显示静态画面。
 
 <details>
 <summary><strong>源码导航</strong></summary>
 
-| 关注点         | 入口                                                                                                                                                  |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 颜色实验室     | [工作室](src/components/flux/FluxStudio.vue) · [流体胶囊](src/components/flux/FluxCapsule.vue)                                                        |
-| 登录与页面跳转 | [登录页](src/views/LoginView.vue) · [演示身份](src/composables/useAuth.ts) · [路由](src/router/index.ts)                                              |
-| 工作台         | [页面编排](src/views/WorkbenchView.vue) · [卡片组件](src/components/workbench/) · [指标计算](src/data/workbenchStats.ts)                              |
-| 内容仪表盘     | [页面布局](src/views/DashboardView.vue) · [示例数据](src/data/dashboard.ts)                                                                           |
-| 权限追溯       | [星图交互](src/components/permissions/PermissionStarMap.vue) · [角色与菜单关系](src/data/permissions.ts) · [本地问答规则](src/data/commandPalette.ts) |
-| 界面样式       | [设计变量](src/styles/tokens.css) · [基础样式](src/styles/base.css)                                                                                   |
+| 关注点     | 入口                                                                                                                                              |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 工作台     | [页面编排](src/views/WorkbenchView.vue) · [卡片组件](src/components/workbench/) · [指标计算](src/data/workbenchStats.ts)                          |
+| 登录与回跳 | [登录页](src/views/LoginView.vue) · [演示身份](src/composables/useAuth.ts) · [路由](src/router/index.ts)                                          |
+| 权限追溯   | [星图交互](src/components/permissions/PermissionStarMap.vue) · [角色与菜单关系](src/data/permissions.ts) · [本地问答](src/data/commandPalette.ts) |
+| 团队管理   | [成员视图](src/views/UserManagementView.vue) · [用户与角色](src/data/userManagement.ts)                                                           |
+| 日志查询   | [活动热力图与记录详情](src/views/AuditLogsView.vue) · [日志统计](src/data/audit-logs.ts)                                                          |
+| 参数配置   | [主题与外观](src/views/ConsoleToolsView.vue) · [预设与预览](src/components/flux/FluxStudio.vue) · [主题映射](src/data/themeBridge.ts)             |
+| 界面样式   | [设计变量](src/styles/tokens.css) · [基础样式](src/styles/base.css)                                                                               |
 
 </details>
 
@@ -121,7 +126,7 @@ npm run dev
 
 ## 参与 FLUX
 
-欢迎在 [Issues](https://github.com/KTBOY/shuke-lab-flux/issues) 分享你想尝试的配色或交互。提交改动前，请阅读[贡献指南](CONTRIBUTING.md)和[工程约定](AGENTS.md)。
+欢迎在 [Issues](https://github.com/KTBOY/shuke-lab-flux/issues) 分享你遇到的管理场景或希望改进的交互。提交改动前，请阅读[贡献指南](CONTRIBUTING.md)和[工程约定](AGENTS.md)。
 
 如果 FLUX 给了你新的界面灵感，欢迎给项目一颗 Star。
 

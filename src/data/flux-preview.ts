@@ -74,7 +74,7 @@ export function previewThemeCss(theme: FluxTheme): string {
 }
 
 export const FLUX_PREVIEW_UI = {
-  title: '仪表盘预览',
+  title: '主题预览',
   appearance: '预览外观',
   light: '浅色',
   dark: '深色',
@@ -86,7 +86,7 @@ export const FLUX_PREVIEW_UI = {
   activity: '内容浏览',
   activityUnit: '次',
   chartHint: '移动指针或按方向键查看读数',
-  buttonSample: '查看完整工作台',
+  buttonSample: '返回工作台',
   chartCaption: '近 5 日 · 示例数据',
   tableTitle: '内容计划',
   columns: ['项目', '进度'],

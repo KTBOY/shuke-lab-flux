@@ -78,7 +78,7 @@ export interface GuardInput {
 
 /**
  * 守卫的全部决策：管理区未登录 → 去登录页；已登录还去登录页 → 回工作台；其余放行。
- * 公开页（实验室 / 旧版 / 404）requiresAuth 为 false，登录与否都不拦。
+ * 公开页（404）requiresAuth 为 false，登录与否都不拦。
  */
 export function guardVerdict(input: GuardInput): GuardVerdict {
   if (input.isLoginRoute) return input.isAuthenticated ? 'to-workbench' : 'allow'

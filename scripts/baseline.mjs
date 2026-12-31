@@ -48,11 +48,12 @@ const FREEZE_SOURCE = `(() => {
 
 /* 旧版单文件页 public/flux/index.html 不入基线：它无条件跑 rAF 且初相位随机，冻结文件又不能改 */
 const SHOTS = [
-  { name: 'color-lab', hash: '#/color-lab', auth: false },
+  { name: 'settings-theme', hash: '#/settings', auth: true, expandTheme: true },
   {
-    name: 'color-lab-narrow',
-    hash: '#/color-lab',
-    auth: false,
+    name: 'settings-theme-narrow',
+    hash: '#/settings',
+    auth: true,
+    expandTheme: true,
     viewport: { width: 390, height: 844 },
   },
   { name: 'dashboard', hash: '#/dashboard', auth: true },
@@ -395,6 +396,10 @@ async function main() {
 
         await navigate(cdp, `${baseUrl}/${shot.hash}`)
         await settle(cdp, inflight)
+        if (shot.expandTheme) {
+          await evaluate(cdp, `document.querySelector('[aria-controls="settings-lab"]').click()`)
+          await settle(cdp, inflight)
+        }
         // 在页面布局完成后固定整页的可见区域，避免每次截图临时覆盖模拟视口，
         // 导致已有组件按浏览器初始窗口重算 vh、dvh 与容器单位。
         const { cssContentSize } = await cdp.send('Page.getLayoutMetrics')

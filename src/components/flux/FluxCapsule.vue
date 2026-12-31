@@ -34,8 +34,10 @@
 
       <div class="capsule__content">
         <span class="capsule__title">FLUX</span>
-        <span class="capsule__price">{{ FLUX_CARD_PRICE }}</span>
-        <strong class="capsule__paid" :style="{ color: theme.paid }">PAID</strong>
+        <span class="capsule__accent">
+          <span class="capsule__swatch" :style="{ backgroundColor: accent }"></span>
+          {{ accent }}
+        </span>
       </div>
     </div>
   </figure>
@@ -45,7 +47,7 @@
 import { computed, useTemplateRef, watch } from 'vue'
 import { fluxFallbackStyle, useFluidField } from '@/composables/useFluidField'
 import { FLUX_PREVIEW_UI } from '@/data/flux-preview'
-import { FLUX_CARD_PRICE } from '@/data/fluxThemes'
+import { fluxThemeToTokens } from '@/data/themeBridge'
 import type { FluxTheme } from '@/data/fluxThemes'
 
 defineOptions({ name: 'Flux-Capsule' })
@@ -64,6 +66,7 @@ interface Props {
 
 const props = defineProps<Props>()
 const emit = defineEmits<{ select: [] }>()
+const accent = computed(() => fluxThemeToTokens(props.theme)['--c-accent'])
 const previewLabel = computed(
   () => `${FLUX_PREVIEW_UI.title} · ${props.theme.cn} ${props.theme.en}`,
 )
@@ -189,23 +192,25 @@ watch(() => props.running, field.setRunning, { immediate: true })
 }
 
 .capsule__title {
-  font-size: 22px;
+  font-size: var(--fs-title);
   font-weight: 700;
   letter-spacing: 3px;
-  color: var(--c-ink-2);
+  color: var(--c-dark);
 }
 
-.capsule__price {
+.capsule__accent {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   margin-top: 6px;
   font-family: 'Courier New', Courier, monospace;
-  font-size: var(--fs-label);
-  color: var(--c-ink-3);
+  font-size: var(--fs-body);
+  color: var(--c-dark);
 }
 
-.capsule__paid {
-  margin-top: 5px;
-  font-size: var(--fs-mini);
-  font-weight: 800;
-  letter-spacing: 2px;
+.capsule__swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--r-pill);
 }
 </style>

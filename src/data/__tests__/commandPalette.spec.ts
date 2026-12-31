@@ -21,11 +21,10 @@ describe('searchCommands', () => {
     expect(labels).toContain('工作台')
     expect(labels).not.toContain('内容仪表盘')
     expect(labels).toContain('权限星图')
-    expect(labels).toContain('颜色实验室')
+    expect(labels.join()).not.toContain('颜色实验室')
     expect(labels).toContain('切换深色 / 浅色模式')
-    expect(labels).toContain('恢复默认主题')
-    /* 六套 FLUX 主题各一条应用动作 */
-    expect(labels).toContain('应用主题 AURORA')
+    expect(labels).not.toContain('恢复默认主题')
+    expect(labels.join()).not.toContain('应用主题')
   })
 
   it('搜「工作台」命中工作台页面；隐藏的内容仪表盘不再出现在页面目录', () => {
@@ -49,12 +48,14 @@ describe('searchCommands', () => {
     expect(items.some((item) => item.id === 'entity:menu:export')).toBe(true)
   })
 
-  it('搜「深色」命中切换模式动作，组合词「应用 aurora」命中对应主题动作', () => {
+  it('搜「深色」命中切换模式动作，搜索预设和主题只能进入参数配置', () => {
     expect(
       flattenGroups(searchCommands('深色')).some((item) => item.actionId === 'toggle-color-mode'),
     ).toBe(true)
-    const applied = flattenGroups(searchCommands('应用 aurora'))
-    expect(applied.some((item) => item.actionId === 'apply-theme:aurora')).toBe(true)
+    for (const query of ['应用 aurora', '极光', '配色', '主题', '换肤']) {
+      expect(flattenGroups(searchCommands(query)).map((item) => item.id)).toEqual(['page:settings'])
+    }
+    expect(searchCommands('color-lab')).toEqual([])
   })
 
   it('搜「退出」命中退出登录动作', () => {

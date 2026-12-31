@@ -52,6 +52,7 @@ export const SETTINGS_UI = {
   entries: '项',
   reset: '已放弃更改',
   description: '管理本浏览器里的演示偏好与全站主题。',
+  theme: '主题与外观',
   defaultTheme: '默认配色',
   openLab: '调整配色',
   closeLab: '收起',

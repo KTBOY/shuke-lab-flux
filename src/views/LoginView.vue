@@ -129,10 +129,6 @@
           {{ LOGIN_UI.quickEntry }}
         </button>
         <p class="login__quick-hint">{{ LOGIN_UI.quickEntryHint }}</p>
-
-        <RouterLink class="login__to-lab" :to="{ name: ROUTE_NAME.colorLab }">
-          {{ LOGIN_UI.toColorLab }}
-        </RouterLink>
       </form>
     </section>
   </div>
@@ -140,7 +136,7 @@
 
 <script setup lang="ts">
 import { computed, onScopeDispose, ref, shallowRef } from 'vue'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import LoginVisual from '@/components/login/LoginVisual.vue'
 import AppSelect from '@/components/ui/AppSelect.vue'
 import {
@@ -710,20 +706,6 @@ function onQuickEntry(): void {
   color: var(--c-ink-3);
   font-size: var(--fs-mini);
   text-align: center;
-}
-
-.login__to-lab {
-  margin-top: 6px;
-  color: var(--c-ink-3);
-  font-size: var(--fs-label);
-  text-align: center;
-  text-decoration: none;
-  transition: color 0.16s ease;
-}
-
-.login__to-lab:hover {
-  color: var(--c-ink);
-  text-decoration: underline;
 }
 
 @keyframes check-draw {

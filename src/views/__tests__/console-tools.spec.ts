@@ -52,8 +52,10 @@ describe('编辑操作栏关闭后的键盘焦点', () => {
 })
 
 describe('参数配置 · 主题', () => {
-  it('实验室默认收起，切换时保留实例并暂停流动', async () => {
+  it('主题与外观默认收起，切换时保留实例并暂停流动', async () => {
     const view = openTools('settings')
+    expect(view.text()).toContain('主题与外观')
+    expect(view.text()).not.toContain('颜色实验室')
     const toggle = view.get('.tools__lab-toggle')
     const studio = view.get('.studio-stub')
     expect(studio.isVisible()).toBe(false)

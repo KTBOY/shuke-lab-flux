@@ -5,7 +5,8 @@
 import { describe, expect, it } from 'vitest'
 // ?raw 由 vite/client 声明，vitest 直接按字符串读入，省掉测试里对 Node 类型的依赖
 import legacyHtml from '../../../public/flux/index.html?raw'
-import { FLUX_CARD_PRICE, FLUX_THEMES } from '@/data/fluxThemes'
+import { fluxThemeToTokens } from '@/data/themeBridge'
+import { FLUX_THEMES } from '@/data/fluxThemes'
 
 /**
  * 旧版单文件是冻结的，主题数据因此存在两份副本。
@@ -54,8 +55,9 @@ describe('FLUX_THEMES', () => {
     })
   })
 
-  it('卡片标价为占位常量', () => {
-    expect(FLUX_CARD_PRICE).toBe('$128.00')
+  it('六个预设的工作台主色互不重复', () => {
+    const accents = FLUX_THEMES.map((theme) => fluxThemeToTokens(theme)['--c-accent'])
+    expect(new Set(accents).size).toBe(FLUX_THEMES.length)
   })
 
   it('与旧页内联 CARDS 逐项等价', () => {

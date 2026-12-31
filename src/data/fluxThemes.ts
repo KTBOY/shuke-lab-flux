@@ -95,8 +95,5 @@ export const FLUX_THEMES: readonly FluxTheme[] = [
   },
 ] as const
 
-/** 卡片上的占位标价，六张卡通用 */
-export const FLUX_CARD_PRICE = '$128.00'
-
 /** 筛选栏「全部」的取值，与主题 id 区分开 */
 export const FLUX_FILTER_ALL = 'all'

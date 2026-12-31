@@ -5,7 +5,7 @@
 ## 硬性约束(违反即返工)
 
 1. **`public/flux/index.html` 是冻结文件**:零依赖、不参与构建、必须逐字节不变。禁止对它跑格式化、禁止"顺手优化"、禁止把设计令牌或 Vue 代码塞进去。CI 用 `cmp public/flux/index.html dist/flux/index.html` 守这条线。
-   - 要改材质/交互 → 改 Vue 版(`src/composables/useFluidField.ts`、`src/components/flux/`、`src/views/FluxStudioView.vue`),旧版另开一次提交并说明理由。
+   - 要改材质/交互 → 改 Vue 版(`src/composables/useFluidField.ts`、`src/components/flux/`、`src/views/ConsoleToolsView.vue`),旧版另开一次提交并说明理由。
 2. **主题数据存在两份**:`src/data/fluxThemes.ts` 是权威,旧页内联的 `CARDS` 是副本。新增或调整主题以 TS 为准,不要反过来。
 3. **禁止历史重写与强推**:仓库公开且已有 fork,`git push --force` / `filter-repo` / 改已有提交一律不做。
 4. **运行时依赖白名单**:没有 UI 组件库、没有图标库、没有原子 CSS 框架。除以下精确锁版条目外,新增运行时依赖必须先获用户逐阶段批准并在本文登记,提交说明写清理由:
@@ -36,7 +36,7 @@
 
 ## 命名与文件
 
-- 组件文件 PascalCase(`FluxCapsule.vue`),路由视图以 `View` 结尾(`FluxStudioView.vue`),数据与工具模块 kebab-case(`fluxThemes.ts`)。
+- 组件文件 PascalCase(`FluxCapsule.vue`),路由视图以 `View` 结尾(`WorkbenchView.vue`),数据与工具模块 kebab-case(`fluxThemes.ts`)。
 - **新增文件名一律 ASCII**:`assets/录屏_*.gif` 是历史遗留,别再制造需要转义的引用。
 - 不写 `index.ts` 桶文件,不做无意义的目录嵌套。
 - **视频分析图片**：分析项目相关视频时，截帧、拼图、对照截图等图片统一存放于当前项目根目录的 `.codex/video-analysis/`，作为本地分析产物。

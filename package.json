@@ -2,7 +2,7 @@
   "name": "shuke-lab-flux",
   "version": "1.0.0",
   "private": false,
-  "description": "shuke Lab —— FLUX 流体颜色生成器与 Vue 3 内容仪表盘工作台，零依赖 WebGL 演示 + Vite 构建的静态站点",
+  "description": "FLUX 管理工作台，基于 Vue 3 与 TypeScript，提供交互式图表、团队管理、权限星图与审计日志。",
   "type": "module",
   "license": "MIT",
   "author": "ktboy-舒克",
@@ -22,9 +22,9 @@
     "admin-template",
     "ui-template",
     "webgl",
-    "color-generator",
-    "shader",
-    "fbm-noise"
+    "data-visualization",
+    "rbac",
+    "team-management"
   ],
   "scripts": {
     "dev": "vite",

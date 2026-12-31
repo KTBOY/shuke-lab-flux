@@ -1,85 +1,62 @@
-<!--
- * @Author: zlc
- * @Description: FLUX 颜色工作室 UI —— 头部说明与操作、左侧主题筛选与计数器、预览面板与六张 WebGL 胶囊；
- *               颜色实验室与参数配置的主题区共用同一份界面，embedded 使用紧凑工具栏，标题由设置页提供
--->
 <template>
-  <div class="studio" :class="{ 'studio--embedded': embedded }">
-    <header class="head">
-      <div v-if="!embedded" class="head__meta">
-        <h1 class="head__title">
-          {{ COLOR_LAB_ENTRY.title }}
-        </h1>
-        <p class="head__desc">{{ COLOR_LAB_ENTRY.desc }}</p>
-        <p class="head__hint">
-          <AppIcon name="disc" :size="12" class="head__hint-icon" />
-          <span>{{ FLUX_STUDIO_UI.hint }}</span>
-        </p>
-      </div>
+  <div class="studio">
+    <header class="head__actions">
+      <button
+        type="button"
+        class="pill"
+        :disabled="selectedTheme === null"
+        :title="selectedTheme === null ? FLUX_STUDIO_UI.applyNeedSelect : undefined"
+        @click="applySelectedTheme"
+      >
+        <AppIcon :name="justAppliedEn ? 'check' : 'zap'" :size="13" class="pill__icon" />
+        <span>{{ applyLabel }}</span>
+      </button>
 
-      <div class="head__actions">
-        <button
-          type="button"
-          class="pill"
-          :disabled="selectedTheme === null"
-          :title="selectedTheme === null ? FLUX_STUDIO_UI.applyNeedSelect : undefined"
-          @click="applySelectedTheme"
-        >
-          <AppIcon :name="justAppliedEn ? 'check' : 'zap'" :size="13" class="pill__icon" />
-          <span>{{ applyLabel }}</span>
-        </button>
+      <button
+        v-if="currentThemeId !== null"
+        type="button"
+        class="pill"
+        @click="restoreDefaultTheme"
+      >
+        <AppIcon name="history" :size="13" class="pill__icon" />
+        <span>{{ FLUX_STUDIO_UI.restoreDefault }}</span>
+      </button>
 
-        <button
-          v-if="currentThemeId !== null"
-          type="button"
-          class="pill"
-          @click="restoreDefaultTheme"
-        >
-          <AppIcon name="history" :size="13" class="pill__icon" />
-          <span>{{ FLUX_STUDIO_UI.restoreDefault }}</span>
-        </button>
+      <button
+        type="button"
+        class="pill"
+        :disabled="selectedTheme === null"
+        :title="selectedTheme === null ? FLUX_STUDIO_UI.exportNeedSelect : undefined"
+        @click="exportSelectedTheme('css')"
+      >
+        <AppIcon
+          :name="justExported?.kind === 'css' ? 'check' : 'download'"
+          :size="13"
+          class="pill__icon"
+        />
+        <span>{{ exportCssLabel }}</span>
+      </button>
 
-        <button
-          type="button"
-          class="pill"
-          :disabled="selectedTheme === null"
-          :title="selectedTheme === null ? FLUX_STUDIO_UI.exportNeedSelect : undefined"
-          @click="exportSelectedTheme('css')"
-        >
-          <AppIcon
-            :name="justExported?.kind === 'css' ? 'check' : 'download'"
-            :size="13"
-            class="pill__icon"
-          />
-          <span>{{ exportCssLabel }}</span>
-        </button>
+      <button
+        type="button"
+        class="pill"
+        :disabled="selectedTheme === null"
+        :title="selectedTheme === null ? FLUX_STUDIO_UI.exportNeedSelect : undefined"
+        @click="exportSelectedTheme('json')"
+      >
+        <AppIcon
+          :name="justExported?.kind === 'json' ? 'check' : 'download'"
+          :size="13"
+          class="pill__icon"
+        />
+        <span>{{ exportJsonLabel }}</span>
+      </button>
 
-        <button
-          type="button"
-          class="pill"
-          :disabled="selectedTheme === null"
-          :title="selectedTheme === null ? FLUX_STUDIO_UI.exportNeedSelect : undefined"
-          @click="exportSelectedTheme('json')"
-        >
-          <AppIcon
-            :name="justExported?.kind === 'json' ? 'check' : 'download'"
-            :size="13"
-            class="pill__icon"
-          />
-          <span>{{ exportJsonLabel }}</span>
-        </button>
-
-        <button type="button" class="pill" @click="flowRunning = !flowRunning">
-          <AppIcon :name="flowRunning ? 'pause' : 'play'" :size="13" class="pill__icon" />
-          <!-- 文案本身就说明动作，无需再加 aria-pressed 让屏幕阅读器重复播报状态 -->
-          <span>{{ flowRunning ? FLUX_STUDIO_UI.flowPause : FLUX_STUDIO_UI.flowResume }}</span>
-        </button>
-
-        <RouterLink class="pill" :to="{ name: ROUTE_NAME.colorLabLegacy }">
-          <span>{{ FLUX_STUDIO_UI.toLegacy }}</span>
-          <AppIcon name="arrow-up-right" :size="12" class="pill__icon" />
-        </RouterLink>
-      </div>
+      <button type="button" class="pill" @click="flowRunning = !flowRunning">
+        <AppIcon :name="flowRunning ? 'pause' : 'play'" :size="13" class="pill__icon" />
+        <!-- 文案本身就说明动作，无需再加 aria-pressed 让屏幕阅读器重复播报状态 -->
+        <span>{{ flowRunning ? FLUX_STUDIO_UI.flowPause : FLUX_STUDIO_UI.flowResume }}</span>
+      </button>
     </header>
 
     <div class="body">
@@ -139,21 +116,19 @@ import FluxCapsule from '@/components/flux/FluxCapsule.vue'
 import FluxThemePreview from '@/components/flux/FluxThemePreview.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { useDashboardTheme } from '@/composables/useDashboardTheme'
-import { COLOR_LAB_ENTRY, FLUX_STUDIO_UI } from '@/data/dashboard'
+import { FLUX_STUDIO_UI } from '@/data/dashboard'
 import { downloadTextFile } from '@/data/download-text'
 import { FLUX_FILTER_ALL, FLUX_THEMES } from '@/data/fluxThemes'
-import { fluxThemeToCssText, fluxThemeToJson } from '@/data/themeBridge'
+import { fluxThemeToCssText, fluxThemeToJson, fluxThemeToTokens } from '@/data/themeBridge'
 import type { FluxTheme } from '@/data/fluxThemes'
-import { ROUTE_NAME } from '@/router'
 
 defineOptions({ name: 'Flux-Studio' })
 
 interface Props {
-  embedded?: boolean
-  active?: boolean
+  active: boolean
 }
 
-withDefaults(defineProps<Props>(), { embedded: false, active: true })
+defineProps<Props>()
 
 interface FilterOption {
   id: string
@@ -165,8 +140,8 @@ interface FilterOption {
   swatch: string
 }
 
-/* 「全部」没有对应主题色，用六套 PAID 色拼一圈色相环，语义正好是「都不筛」 */
-const ALL_SWATCH = `conic-gradient(${FLUX_THEMES.map((theme) => theme.paid).join(', ')})`
+/* 「全部」没有对应主题色，用六套主色拼一圈色相环，语义正好是「都不筛」 */
+const ALL_SWATCH = `conic-gradient(${FLUX_THEMES.map((theme) => fluxThemeToTokens(theme)['--c-accent']).join(', ')})`
 
 /* 纯静态列表，模块作用域算一次即可，没必要进响应式容器 */
 const FILTER_OPTIONS: readonly FilterOption[] = [
@@ -175,7 +150,7 @@ const FILTER_OPTIONS: readonly FilterOption[] = [
     id: theme.id,
     en: theme.en,
     cn: theme.cn,
-    swatch: theme.paid,
+    swatch: fluxThemeToTokens(theme)['--c-accent'],
   })),
 ]
 
@@ -197,7 +172,7 @@ function pad(value: number): string {
 
 const counterText = computed(() => `${pad(visibleIds.value.size)} / ${pad(FLUX_THEMES.length)}`)
 
-/* —— 应用到仪表盘：实验室是主题引擎，选中哪套就把哪套桥接成全站令牌 —— */
+/* —— 将选中的预设应用到工作台 —— */
 const { currentThemeId, currentTheme, applyTheme, clearTheme } = useDashboardTheme()
 const preview = useTemplateRef('preview')
 
@@ -241,7 +216,7 @@ function restoreDefaultTheme(): void {
   feedbackTimer = null
 }
 
-/* —— 导出配色：把选中主题的桥接结果存成文件带走，内容口径与「应用到仪表盘」同一份 —— */
+/* —— 导出配色：把选中主题的桥接结果存成文件带走，内容口径与「应用到工作台」同一份 —— */
 
 /** 刚导出完的那种格式与主题英文名，驱动两个导出按钮各自的「已导出 · AURORA」反馈 */
 const justExported = ref<{ kind: 'css' | 'json'; en: string } | null>(null)
@@ -292,92 +267,31 @@ onScopeDispose(() => {
 
 <style scoped>
 .studio {
-  /* 外壳与页脚由 AppShell 提供，这里只是内容层，纵向节奏自己管 */
   display: flex;
   flex-direction: column;
-  gap: clamp(14px, 2.4cqi, 24px);
-  min-width: 0;
-  margin: clamp(14px, 2.6cqi, 24px) 0 clamp(18px, 3cqi, 30px);
-}
-
-.studio--embedded {
-  margin: 0;
   gap: 14px;
-}
-.studio--embedded .head__actions {
-  gap: 6px;
-  flex-wrap: wrap;
-}
-.studio--embedded .pill {
-  gap: 4px;
-  padding: 4px 8px;
-  min-height: 30px;
-  border-radius: var(--r-control);
-  box-shadow: none;
-}
-.studio--embedded .filter {
-  padding: 6px 9px;
-}
-.studio--embedded .body,
-.studio--embedded .grid {
-  gap: 16px;
-}
-
-/* —— 头部 —— */
-.head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  /* 操作区换行由 wrap 兜底，尺寸走 clamp 流式，不在断点上跳变 */
-  gap: clamp(12px, 2cqi, 20px) clamp(16px, 3cqi, 28px);
-}
-
-.head__title {
-  font-size: clamp(26px, 5cqi, var(--fs-display));
-  font-weight: 300;
-  letter-spacing: -0.025em;
-  line-height: 1.1;
-}
-
-.head__desc {
-  margin-top: 6px;
-  color: var(--c-ink-2);
-}
-
-.head__hint {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 8px;
-  font-size: var(--fs-label);
-  color: var(--c-ink-3);
-}
-
-.head__hint-icon {
-  color: var(--c-ink-4);
+  min-width: 0;
 }
 
 .head__actions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
 }
 
 .pill {
   display: flex;
   align-items: center;
-  gap: 7px;
-  padding: clamp(6px, 0.9cqi, 8px) clamp(12px, 1.6cqi, 16px);
+  gap: 4px;
+  padding: 4px 8px;
+  min-height: 30px;
   border: 1px solid var(--c-line);
-  border-radius: var(--r-pill);
+  border-radius: var(--r-control);
   background: var(--c-surface);
-  box-shadow: var(--sd-float);
   color: var(--c-ink-2);
   font-size: var(--fs-mini);
   letter-spacing: 0.01em;
-  text-decoration: none;
   transition:
     color 0.16s ease,
     border-color 0.16s ease,
@@ -425,7 +339,7 @@ onScopeDispose(() => {
   display: grid;
   grid-template-columns: clamp(186px, 19cqi, 224px) minmax(0, 1fr);
   align-items: start;
-  gap: clamp(20px, 3.4cqi, 40px);
+  gap: 16px;
 }
 
 .rail {
@@ -461,7 +375,7 @@ onScopeDispose(() => {
   gap: 9px;
   width: 100%;
   min-width: 0;
-  padding: clamp(7px, 0.95cqi, 10px) clamp(10px, 1.3cqi, 14px);
+  padding: 6px 9px;
   border-radius: var(--r-pill);
   background: var(--c-surface);
   box-shadow: var(--sd-float);
@@ -485,7 +399,7 @@ onScopeDispose(() => {
   transform: translateY(0);
 }
 
-/* 色点取主题的 PAID 色，与胶囊右下角那枚标记同源 */
+/* 色点与主题预览、胶囊上的主色一致 */
 .filter__dot {
   flex: none;
   width: 10px;
@@ -553,7 +467,7 @@ onScopeDispose(() => {
   display: grid;
   grid-column: 1 / -1;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: clamp(26px, 4.2cqi, 44px) clamp(24px, 4.4cqi, 46px);
+  gap: 16px;
   align-content: start;
   min-width: 0;
 }
@@ -608,10 +522,6 @@ onScopeDispose(() => {
  * 七个筛选项在这里换行会把栏高顶到两倍以上，改成一条横向滚动的胶囊带。
  */
 @container stage (max-width: 640px) {
-  .head__actions {
-    flex-wrap: wrap;
-  }
-
   .grid {
     grid-template-columns: minmax(0, 1fr);
     gap: clamp(18px, 4.5cqi, 26px);

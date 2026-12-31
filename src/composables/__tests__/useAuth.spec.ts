@@ -185,7 +185,7 @@ describe('guardVerdict', () => {
     ).toBe('allow')
   })
 
-  it('公开页未登录 → 放行（实验室不挡演示流量）', async () => {
+  it('公开页未登录 → 放行（404）', async () => {
     const { mod } = await useStore()
     expect(
       mod.guardVerdict({ requiresAuth: false, isLoginRoute: false, isAuthenticated: false }),
